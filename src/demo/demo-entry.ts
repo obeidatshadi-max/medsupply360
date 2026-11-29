@@ -25,3 +25,4 @@ export { LANDING_CSS, landingHtml } from "./landing-html";
 export { dealMarginCsvRows, dealMarginHtml, mountDealMargin } from "./deal-margin-screen";
 
 export { expiryAlertsHtml, demoExpiryItems } from "./expiry-screen";
+export { callListHtml, demoCallList, demoOrderPlan, orderPlanHtml } from "./smart-screens";

@@ -15,6 +15,8 @@ import { companyDataSummary } from "@/lib/company-data-summary";
 import { requireUser } from "@/lib/auth/current-user";
 import { businessToday } from "@/lib/business-date";
 import { companyReceivables } from "@/lib/receivables";
+import { companyCallList } from "@/lib/collections";
+import { CallListSection } from "@/components/call-list";
 import { companyCash } from "@/lib/cash";
 import { companySalesByLine } from "@/lib/sales-by-line";
 import { UNSPLIT } from "@/core/sales-by-line";
@@ -37,10 +39,11 @@ export default async function FinancePage() {
   const today = businessToday();
   const d = await companyDataSummary(user.companyId);
   const line = await currentLine();
-  const [r, allSales, cash] = await Promise.all([
+  const [r, allSales, cash, calls] = await Promise.all([
     companyReceivables(user.companyId),
     companySalesByLine(user.companyId, windowEnd(today, d.latestInvoice)),
     companyCash(user.companyId, windowEnd(today, d.latestReceipt)),
+    companyCallList(user.companyId),
   ]);
   const sales = salesForLine(allSales, line);
   const salesSection = (
@@ -118,6 +121,8 @@ export default async function FinancePage() {
           ))}
         </ul>
       </section>
+
+      {calls ? <CallListSection list={calls} /> : null}
 
       <section aria-label="Customers with most overdue" className="mt-5">
         <h2 className="text-sm font-semibold">Customers with the most late payments</h2>
