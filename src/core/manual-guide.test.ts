@@ -15,7 +15,7 @@ describe("Manual entry guide", () => {
 
   it("names the buttons and sections the page really has", () => {
     const text = MANUAL_GUIDE.flatMap((p) => p.steps).join(" ");
-    for (const label of ["Starter files", "Excel workbook or CSV files", "Confirm and save", "Recent uploads", "Machine details", "Save the details", "Add a new machine", "Support functions: indicators and readings", "Record a reading"]) {
+    for (const label of ["Starter files", "Excel workbook or CSV files", "Confirm and save", "Recent uploads", "Machine details", "Save the details", "Add a new machine", "Support functions: indicators and readings", "Record a reading", "Add a sales person"]) {
       expect(text).toContain(label);
     }
   });
