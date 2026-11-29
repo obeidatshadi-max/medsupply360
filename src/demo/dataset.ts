@@ -337,7 +337,7 @@ export const stock: StockLot[] = [
     value: 4458.6,
     months: 2.1,
     expiry: "2028-08-01",
-    risk: "Healthy",
+    risk: "Reorder soon",
     manufacturer: "MEDIMA Sp. z o.o."
   }
 ];
