@@ -32,7 +32,7 @@ export type SheetRead = {
 /** Tabs that explain or demonstrate; the template says "do NOT upload this tab". */
 const GUIDE_TAB = /^(read\s*me|readme|examples?|instructions?|notes?|help|اقرأني|أمثلة|تعليمات)\b/i;
 /** How far down to look for the heading row: exports often start with a title and a date range. */
-const HEADER_SEARCH_ROWS = 10;
+const HEADER_SEARCH_ROWS = 40;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -120,9 +120,26 @@ export function readCsvText(text: string, allowed?: readonly ImportKind[]): Shee
     }
     const read = readSheetGrid({ sheet: "", data: records }, allowed);
     if (read.kind !== null) return read.headerRow === 1 ? { ...read, csv: text } : read;
+    if (read.candidates.length === 0 && read.skipped === null && labelsOnEveryLine(records)) return { ...read, csv: text, skipped: PRINTED_LAYOUT };
     fallback ??= read;
   }
   return fallback ?? { sheet: "", kind: null, candidates: [], headerRow: 1, rows: 0, csv: text, skipped: null };
+}
+
+const PRINTED_LAYOUT =
+  "This CSV is a printed report: every line repeats the report title and the column labels beside the values, so it has no heading row. Export the same report to Excel (.xls or .xlsx) and upload that file instead.";
+
+/** Some report tools save each record with all the page labels in it: many words then sit on every single line. */
+function labelsOnEveryLine(records: string[][]): boolean {
+  const lines = records.filter((r) => r.some((c) => c.trim() !== ""));
+  if (lines.length < 2) return false;
+  const words = (r: string[]) => new Set(r.map((c) => c.trim()).filter((c) => c !== "" && /\p{L}/u.test(c)));
+  let common = words(lines[0]!);
+  for (const r of lines.slice(1)) {
+    const here = words(r);
+    common = new Set([...common].filter((w) => here.has(w)));
+  }
+  return common.size >= 10;
 }
 
 export function readWorkbook(sheets: SheetGrid[], allowed?: readonly ImportKind[]): SheetRead[] {
