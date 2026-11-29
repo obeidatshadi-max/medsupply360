@@ -10,6 +10,7 @@ import { MachineDetailsForm } from "@/components/machine-details-form";
 import { NewMachineForm } from "@/components/new-machine-form";
 import { listCustomerOptions } from "@/server/services/machine-details";
 import { SupportEntry } from "@/components/support-entry";
+import { ManualGuide } from "@/components/manual-guide";
 import { CHANNEL_INFO } from "@/core/channels";
 import { getDb } from "@/db/client";
 import { businessToday } from "@/lib/business-date";
@@ -46,7 +47,7 @@ export default async function ManualChannelPage() {
       <PageHeading
         eyebrow={`${user.companyName} · Data channels`}
         title="Manual entry"
-        sub="Data that Alpha does not hold: details of the machines (their sales are already in the ERP files), the sales force with their targets and suppliers, and support-function indicators. Upload a workbook or CSV. The app reads each tab and shows you the result to confirm. A person already on the Sales force page is updated by name. A blank cell never erases what is saved."
+        sub="Add what Alpha does not have: your machines at customers, your sales team and their targets, and support-team numbers. Follow the steps below."
       />
       <DataTabs current="imports" owner history />
       <p className="text-sm">
@@ -58,6 +59,7 @@ export default async function ManualChannelPage() {
           Sales force and targets
         </Link>
       </p>
+      <ManualGuide />
       <SmartUploadWithChoices companyId={user.companyId} allowed={kinds} noun="your installed-equipment list or your sales force and targets" />
       <TemplateDownloads kinds={kinds} />
       <MachineDetailsForm machines={machines} />

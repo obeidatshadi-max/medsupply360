@@ -9,6 +9,7 @@ import { CHANNELS, CHANNEL_INFO, channelOfKind, channelState, lastUpdateText, ty
 import { SPECS } from "@/core/import/specs";
 import { readWorkbook, type SheetGrid } from "@/core/import/workbook";
 import { SERVICE_OPTIONS } from "@/core/machine-details";
+import { MANUAL_GUIDE, MANUAL_GUIDE_INTRO } from "@/core/manual-guide";
 import { isClosed } from "@/core/tender-flow";
 import { DEMO_AS_OF, units } from "./dataset";
 import { DEMO_SALES_FORCE } from "./sales-force-demo";
@@ -201,10 +202,25 @@ export function machineDetailsHtml(machines: readonly DemoMachine[]): string {
   );
 }
 
+/** The live app's "How to use this page" box on the Manual channel: the same text, from the same source. */
+export function manualGuideHtml(): string {
+  const parts = MANUAL_GUIDE.map(
+    (p) =>
+      `<section class="panel" style="margin:0"><h2 style="font-size:14px">${esc(p.title)}</h2><p class="sub">${esc(p.when)}</p>` +
+      `<ol style="margin:10px 0 0;padding-inline-start:20px;display:grid;gap:6px">${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></section>`,
+  ).join("");
+  return (
+    `<details open class="panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">How to use this page</summary>` +
+    `<p style="margin:8px 0 0">${esc(MANUAL_GUIDE_INTRO)}</p>` +
+    `<div style="display:grid;gap:12px;margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${parts}</div></details>`
+  );
+}
+
 /** The Manual channel screen. */
 export function manualChannelHtml(machines: readonly DemoMachine[]): string {
   return (
-    `<div class="info">Data that Alpha does not hold: details of the machines (their sales are already in the ERP files), the sales force with their targets and suppliers, and support-function indicators. Upload a workbook or CSV. Check what the app understood, then confirm. A starter file is available for each type.</div>` +
+    `<div class="info">Add what Alpha does not have: your machines at customers, your sales team and their targets, and support-team numbers. Follow the steps below.</div>` +
+    manualGuideHtml() +
     sampleBox("manual", "A made-up workbook with a guide tab, an equipment list that starts under a title, the sales team, and a tab that is not data.") +
     `<div style="margin-top:20px">${machineDetailsHtml(machines)}</div>` +
     `<div style="margin-top:20px">${newMachineHtml(machines)}</div>` +
