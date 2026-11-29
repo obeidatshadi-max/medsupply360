@@ -176,6 +176,13 @@
       "when": 1794422669902,
       "tag": "0024_import_column_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795969099805,
+      "tag": "0025_stock_policies",
+      "breakpoints": true
     }
   ]
 }

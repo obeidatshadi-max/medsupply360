@@ -962,6 +962,17 @@ export const marginPolicies = pgTable("margin_policies", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Order suggestions: how long supplier orders take to arrive and how many days of sales stock should cover. One row per company; no row = defaults. */
+export const stockPolicies = pgTable("stock_policies", {
+  companyId: uuid("company_id")
+    .primaryKey()
+    .references(() => companies.id),
+  deliveryDays: integer("delivery_days").notNull(),
+  targetCoverDays: integer("target_cover_days").notNull(),
+  updatedBy: varchar("updated_by", { length: 80 }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const dealOutcomeVerdict = pgEnum("deal_outcome_verdict", ["pending", "resolved", "improved", "no_change", "worsened"]);
 
 /** An action started from a finding, with the numbers at that moment, so a later recalculation can say whether it worked. */

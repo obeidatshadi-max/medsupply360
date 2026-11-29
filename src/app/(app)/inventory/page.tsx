@@ -10,6 +10,9 @@ import { AssignActionLink } from "@/components/assign-action-link";
 import { EXPIRY_WINDOW_DAYS, SLOW_COVER_DAYS } from "@/core/stock-risk";
 import { requireUser } from "@/lib/auth/current-user";
 import { companyStockRisk } from "@/lib/stock-risk";
+import { companyOrderPlan } from "@/lib/order-suggestions";
+import { OrderPlanSection } from "@/components/order-plan";
+import { StockPolicyForm } from "@/components/stock-policy-form";
 import { jod } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Inventory & supply" };
@@ -36,6 +39,7 @@ export default async function InventoryPage() {
     );
   }
 
+  const plan = await companyOrderPlan(user.companyId, r, line);
   const shortHistory = !r.reliable;
   const stats: { label: string; term?: Term; value: string; note: string }[] = [
     { label: "Stock value (owned)", term: "Owned stock", value: jod(r.stockValue), note: `${n(r.rows)} stock rows as of ${r.asOf}` },
@@ -75,6 +79,8 @@ export default async function InventoryPage() {
         Slow stock and expiry loss can include the same products, so do not add them together.
         {r.rowsWithoutCost > 0 ? ` ${r.rowsWithoutCost} stock row${r.rowsWithoutCost === 1 ? " has" : "s have"} no unit cost, so ${r.rowsWithoutCost === 1 ? "it is" : "they are"} left out of every value above.` : ""}
       </p>
+
+      <OrderPlanSection plan={plan} reliable={plan.reliable} custom={plan.custom} settings={user.role === "owner" ? <StockPolicyForm policy={plan.policy} /> : null} />
 
       <section aria-label="Slow stock" className="mt-6">
         <h2 className="text-sm font-semibold">Biggest slow or unused stock</h2>

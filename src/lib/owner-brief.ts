@@ -95,8 +95,8 @@ export function briefAlerts(s: BriefSignals, money: { overdue?: string; expiry?:
   add(
     "overdue",
     s.overdue,
-    `${money.overdue ?? "A large amount"} is overdue from customers. Call the biggest accounts first.`,
-    `${money.overdue ?? "Some money"} is overdue from customers.`,
+    `${money.overdue ?? "A large amount"} is overdue from customers. See 'Who to call first' on the Finance page.`,
+    `${money.overdue ?? "Some money"} is overdue from customers. See 'Who to call first' on the Finance page.`,
     "/finance",
   );
   add("cash", s.cash, "Cash collected is well below the same dates last year.", "Cash collected is a little below the same dates last year.", "/finance");
