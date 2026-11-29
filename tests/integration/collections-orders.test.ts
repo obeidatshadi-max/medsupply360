@@ -61,6 +61,36 @@ describe("collections call list", () => {
   });
 });
 
+describe("unpaid invoices with no due date reach the panel, scoped to the company", () => {
+  it("lists a missing-date invoice apart from the ranking, leaves out settled ones and other companies' invoices", async () => {
+    const b = (await q<{ id: string }>("insert into companies (slug, name) values ('co2', 'CO2') returning id"))[0]!.id;
+    const impB = (kind: Parameters<typeof runImport>[1]["kind"], text: string, snapshotDate?: string) =>
+      runImport(h.db as Db, { companyId: b, userId: null, kind, fileName: `${kind}-${Math.random()}.csv`, text, today: TODAY, dryRun: false, snapshotDate });
+    const lines = (...rows: string[]) => rows.join("\n");
+    await impB("products", lines("code,name,category", "P1,Test strips,Consumables"));
+    await impB("customers", lines("code,name", "D1,Other Co Hospital"));
+    await impB("sales", lines("invoice no,line no,invoice date,customer code,product code,qty,net sales", "X1,1,2026-09-01,D1,P1,1,999"));
+    await impB("open_invoices", lines("invoice no,customer code,invoice date,due date,remaining", "X1,D1,2026-09-01,,999"), SNAP);
+
+    // Company A: one invoice with no due date (5,000) and one settled one with no due date (0).
+    await imp("sales", lines("invoice no,line no,invoice date,customer code,product code,qty,net sales", "K1,1,2026-11-01,C2,P2,1,5000", "K2,1,2026-11-02,C2,P2,1,100"));
+    await imp(
+      "open_invoices",
+      lines("invoice no,customer code,invoice date,due date,remaining", "I9,C1,2026-09-01,2026-10-01,700", "J1,C2,2026-10-01,2026-10-20,300", "K1,C2,2026-11-01,,5000", "K2,C2,2026-11-02,,0"),
+      SNAP,
+    );
+    const list = (await companyCallList(a))!;
+    expect(list.missingDueDate).toEqual({ invoices: [{ invoiceNo: "K1", customerCode: "C2", customerName: "New Clinic", remaining: 5000 }], amount: 5000 });
+    expect(list.lines.map((l) => [l.customerCode, l.overdue])).toEqual([
+      ["C1", 700],
+      ["C2", 300],
+    ]);
+    const other = (await companyCallList(b))!;
+    expect(other.missingDueDate.invoices.map((i) => i.invoiceNo)).toEqual(["X1"]);
+    expect(other.lines).toEqual([]);
+  });
+});
+
 describe("order suggestions", () => {
   it("uses the defaults until the owner sets the company's own numbers", async () => {
     expect(await companyStockPolicy(a)).toEqual({ deliveryDays: 60, targetCoverDays: 90, custom: false });

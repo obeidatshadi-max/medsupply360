@@ -1,5 +1,5 @@
 import { CustomerLink } from "@/components/customer-link";
-import type { CallList, CallRisk } from "@/core/collections";
+import { callListEmptyText, missingDueText, type CallList, type CallRisk } from "@/core/collections";
 import { daysText, jod } from "@/lib/format";
 
 const TONE: Record<CallRisk, string> = {
@@ -13,6 +13,8 @@ const dayLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
 /** "Who to call first": overdue customers ranked by risk, each with the reason in words. Computed inside the app. */
 export function CallListSection({ list, limit = 15 }: { list: CallList; limit?: number }) {
   const shown = list.lines.slice(0, limit);
+  const empty = callListEmptyText(list);
+  const alsoMissing = missingDueText(list);
   return (
     <section aria-label="Who to call first" className="mt-5 rounded-[9px] border border-line bg-white p-[15px] md:p-[21px]">
       <h2 className="text-sm font-semibold">Who to call first about overdue money (estimate)</h2>
@@ -20,8 +22,10 @@ export function CallListSection({ list, limit = 15 }: { list: CallList; limit?: 
         Ranked by risk, then by amount. Each customer is compared with how late they usually pay, learned from their paid invoices in the last 12 months. High: well past their normal delay, or more than 180 days late. Watch: later than normal for
         them. Low: within their normal delay. Worked out inside the app; nothing is sent outside.
       </p>
-      {list.lines.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">Nothing is overdue.</p>
+      {empty !== null ? (
+        <p className="mt-3 text-sm text-muted" data-testid="call-list-empty">
+          {empty}
+        </p>
       ) : (
         <>
           <ul className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -61,6 +65,36 @@ export function CallListSection({ list, limit = 15 }: { list: CallList; limit?: 
           ) : null}
         </>
       )}
+      {alsoMissing ? (
+        <p className="mt-3 text-sm" data-testid="call-list-missing">
+          {alsoMissing}
+        </p>
+      ) : null}
+      <MissingDueList list={list} />
     </section>
+  );
+}
+
+/** The unpaid invoices with no due date, each with a link to its customer so finance can find it and add the date. */
+function MissingDueList({ list }: { list: CallList }) {
+  const m = list.missingDueDate.invoices;
+  if (m.length === 0) return null;
+  return (
+    <details className="mt-2 rounded-lg border border-line bg-surface p-3 text-sm" open={list.lines.length === 0}>
+      <summary className="cursor-pointer font-medium">
+        Invoices with no due date ({m.length} · {jod(list.missingDueDate.amount)})
+      </summary>
+      <p className="mt-1 text-xs text-muted">Ask finance to add the due date in Alpha and upload the unpaid-invoices file again. Until then these are counted in the unpaid total but cannot be called overdue.</p>
+      <ul className="mt-2 divide-y divide-line">
+        {m.map((i) => (
+          <li key={i.invoiceNo} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+            <span>
+              Invoice <b>{i.invoiceNo}</b> · <CustomerLink code={i.customerCode} name={i.customerName} /> <span className="text-xs text-muted">{i.customerCode}</span>
+            </span>
+            <span className="tabular-nums">{jod(i.remaining)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
