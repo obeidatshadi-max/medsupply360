@@ -34,6 +34,11 @@ export interface FieldSpec {
   parse: Parser;
   /** Used when the cell, or the whole column, is empty. Without one, an empty optional field is NULL (unknown). */
   fallback?: Value;
+  /**
+   * Aliases that only count when no other alias of the field is in the file. Some reports carry both a document
+   * number and an invoice number: the invoice number is then the field, and the document column is left alone.
+   */
+  weakAliases?: string[];
 }
 
 export interface RowRef {
@@ -316,7 +321,11 @@ export const SPECS: Record<ImportKind, FileSpec> = {
     // A file with lines, products or quantities is the line-by-line sales file, even when one of its headings is misspelt.
     notWith: ["line no", "line id", "line number", "line", "row id", "product code", "item code", "item", "product", "sku", "item no", "quantity", "qty", "رقم السطر", "السطر", "رقم الصنف", "الكمية"],
     fields: [
-      f("invoiceNo", ["invoice no", "invoice number", "invoice id", "invoice", "inv no", "document no", "doc no", "document number", "رقم الفاتورة", "رقم الوثيقة", "رقم المستند"], true, code(80)),
+      {
+        ...f("invoiceNo", ["invoice no", "invoice number", "invoice id", "invoice", "inv no", "document no", "doc no", "document number", "رقم الفاتورة", "رقم الوثيقة", "رقم المستند"], true, code(80)),
+        // Alpha's "sales invoices" report can print both: then رقم الوثيقة is a document counter and رقم الفاتورة the number.
+        weakAliases: ["document no", "doc no", "document number", "رقم الوثيقة", "رقم المستند"],
+      },
       f("invoiceDate", ["invoice date", "date", "doc date", "document date", "تاريخ الفاتورة", "التاريخ", "تاريخ الوثيقة"], true, date),
       f("customerCode", ["customer code", "customer id", "customer no", "cust code", "رقم العميل", "كود العميل"], false, code(80)),
       f("customerName", ["customer name", "customer", "client name", "client", "اسم العميل", "العميل", "اسم الزبون"], false, text(300)),

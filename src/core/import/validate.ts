@@ -142,13 +142,21 @@ export function mapColumns(spec: FileSpec, header: string[]) {
     wanted.set(norm(field.key), field);
     for (const a of field.aliases) if (!wanted.has(norm(a))) wanted.set(norm(a), field);
   }
+  const fieldOf = (h: string) => wanted.get(norm(h)) ?? wanted.get(norm(h.replace(/\([^)]*\)|\[[^\]]*\]/g, "")));
+  const isWeak = (field: FieldSpec, h: string) => (field.weakAliases ?? []).some((a) => norm(a) === norm(h) || norm(a) === norm(h.replace(/\([^)]*\)|\[[^\]]*\]/g, "")));
+  // A weak heading is set aside when a stronger heading of the same field is in the file.
+  const strong = new Set(header.flatMap((h) => {
+    const field = fieldOf(h);
+    return field && !isWeak(field, h) ? [field.key] : [];
+  }));
   const columnOf = new Map<string, number>();
   const ignored: string[] = [];
   const ambiguous: string[] = [];
   header.forEach((h, i) => {
     // A unit or note in brackets ("Net Amount (JOD)") is not part of the name.
-    const field = wanted.get(norm(h)) ?? wanted.get(norm(h.replace(/\([^)]*\)|\[[^\]]*\]/g, "")));
-    if (field && columnOf.has(field.key)) {
+    const field = fieldOf(h);
+    if (field && isWeak(field, h) && strong.has(field.key)) ignored.push(h.trim());
+    else if (field && columnOf.has(field.key)) {
       ambiguous.push(`${field.key}: "${header[columnOf.get(field.key)!]}" (column ${columnOf.get(field.key)! + 1}) and "${h}" (column ${i + 1})`);
     }
     else if (field) columnOf.set(field.key, i);
@@ -192,12 +200,33 @@ export function validateImport(kind: ImportKind, text: string, options: Validate
       totalLines.push({ row: i + 2, reason: "looks like a totals line of the report, so it was left out" });
       return [];
     }
+    // A page break in a printed report repeats the heading row: it is not data.
+    if (cells.length > 0 && cells.every((c, j) => norm(c) === norm(records[0][j] ?? ""))) {
+      totalLines.push({ row: i + 2, reason: "repeats the heading row (a new page of the report), so it was left out" });
+      return [];
+    }
     return [{ row: i + 2, cells }];
   });
 
   // A grouped report prints the invoice (or receipt) details once and leaves them blank on the lines that follow.
   const filled = fillGroupedLines(spec, columnOf, dataRows);
   const numbered = numberLines(spec, columnOf, records[0], dataRows);
+  // After the grouped fill, so a continuation line is never taken for a summary line.
+  // Printed reports end with summary lines (totals, "net after returns", page x of y) that leave most of the required
+  // columns blank. Only lines at the very end are taken off this way; the same gap higher up is still rejected.
+  const required = spec.fields.filter((fld) => fld.required).flatMap((fld) => {
+    const col = columnOf.get(fld.key);
+    return col === undefined ? [] : [col];
+  });
+  // The first required column is the document's identity (invoice no., product code): a line that fills it is data,
+  // even when the rest is missing, so a stray line in a snapshot still blocks the upload.
+  const isFooter = (cells: string[]) =>
+    required.length > 0 && (cells[required[0]!] ?? "").trim() === "" && required.filter((col) => (cells[col] ?? "").trim() === "").length * 2 > required.length;
+  while (dataRows.length > 1 && isFooter(dataRows[dataRows.length - 1]!.cells)) {
+    const last = dataRows.pop()!;
+    totalLines.push({ row: last.row, reason: "looks like a summary line at the end of the report (most required columns are blank), so it was left out" });
+  }
+  totalLines.sort((a, b) => a.row - b.row);
 
   // Some report tools write the labels into every record beside the values, so the column under a heading holds
   // the heading again on every line. One message for the file is clearer than "not a date" on every row.
