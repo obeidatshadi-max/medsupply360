@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCallList, type OverdueInvoiceRow } from "./collections";
+import { buildCallList, callListEmptyText, missingDueText, type OverdueInvoiceRow } from "./collections";
 import { paymentBehaviour, type NotEnoughData, type PaymentBehaviour } from "./predictions";
 
 const AS_OF = "2026-11-30";
@@ -63,5 +63,38 @@ describe("collections call list", () => {
     const list = buildCallList([row("A", 100, "2026-07-01"), row("B", 900, "2026-07-01"), row("C", 5000, "2026-11-25")], new Map(), AS_OF);
     expect(list.lines.map((l) => l.customerCode)).toEqual(["B", "A", "C"]);
     expect(list.totals).toEqual({ High: 1000, Watch: 0, Low: 5000 });
+  });
+});
+
+describe("unpaid invoices with no due date", () => {
+  it("only a missing-date invoice: no ranking, and the panel says it needs a due date", () => {
+    const list = buildCallList([row("A", 5000, null, "INV-77")], new Map(), AS_OF);
+    expect(list.lines).toEqual([]);
+    expect(list.totals).toEqual({ High: 0, Watch: 0, Low: 0 });
+    expect(list.missingDueDate).toEqual({ invoices: [{ invoiceNo: "INV-77", customerCode: "A", customerName: "Name A", remaining: 5000 }], amount: 5000 });
+    expect(callListEmptyText(list)).toBe("No confirmed overdue invoices · JOD 5,000 needs a due date.");
+    expect(missingDueText(list)).toBeNull();
+  });
+
+  it("mixed: the ranked list stays, missing-date money is kept apart from overdue and risk totals", () => {
+    const list = buildCallList([row("A", 5000, null, "INV-77"), row("B", 800, "2026-07-01"), row("A", 300, null, "INV-78")], new Map(), AS_OF);
+    expect(list.lines.map((l) => [l.customerCode, l.overdue])).toEqual([["B", 800]]);
+    expect(list.totals.High).toBe(800);
+    expect(list.missingDueDate.amount).toBe(5300);
+    expect(list.missingDueDate.invoices.map((i) => i.invoiceNo)).toEqual(["INV-77", "INV-78"]);
+    expect(callListEmptyText(list)).toBeNull();
+    expect(missingDueText(list)).toBe("Also 2 unpaid invoices (JOD 5,300) have no due date, so they are not ranked or counted as overdue.");
+  });
+
+  it("settled invoices are left out, with or without a due date", () => {
+    const list = buildCallList([row("A", 0, null), row("B", 0, "2026-07-01"), row("C", -50, null)], new Map(), AS_OF);
+    expect(list.missingDueDate).toEqual({ invoices: [], amount: 0 });
+    expect(callListEmptyText(list)).toBe("Nothing is overdue.");
+  });
+
+  it("genuinely empty: nothing is overdue", () => {
+    const list = buildCallList([row("A", 900, "2026-12-30")], new Map(), AS_OF);
+    expect(callListEmptyText(list)).toBe("Nothing is overdue.");
+    expect(missingDueText(list)).toBeNull();
   });
 });
