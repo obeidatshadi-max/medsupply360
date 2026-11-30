@@ -3,6 +3,7 @@
  * as the live app on the demo's made-up invoices and stock, so the two screens behave the same way.
  */
 import { buildCallList, callListEmptyText, missingDueText, type CallRisk } from "@/core/collections";
+import { buildInvoiceDetail } from "@/core/invoice-detail";
 import { buildOrderPlan, DEFAULT_STOCK_POLICY, orderCostText, orderDay } from "@/core/order-suggestions";
 import { paymentBehaviour, type NotEnoughData, type PaymentBehaviour } from "@/core/predictions";
 import type { StockBatch } from "@/core/stock-risk";
@@ -66,7 +67,13 @@ export function callListHtml(invoices: readonly DemoOpen[] = DEMO_INVOICES): str
   const empty = callListEmptyText(list);
   const also = missingDueText(list);
   const missing = list.missingDueDate;
-  const missingRows = missing.invoices.map((i) => `<li style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>Invoice <b>${esc(i.invoiceNo)}</b> · ${esc(i.customerName)}</span><span>${esc(moneyText(i.remaining))}</span></li>`).join("");
+  // The live app links each invoice to its own page; the demo opens the same facts in place.
+  const missingRows = missing.invoices
+    .map((i) => {
+      const d = buildInvoiceDetail({ invoiceNo: i.invoiceNo, customerCode: i.customerCode, customerName: i.customerName, invoiceDate: DEMO_AS_OF, dueDate: null, lines: [], payments: [], open: { remaining: i.remaining, asOf: DEMO_AS_OF }, latestSnapshot: DEMO_AS_OF });
+      return `<li style="padding:4px 0"><details><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px"><span>Invoice <b style="text-decoration:underline">${esc(i.invoiceNo)}</b> · ${esc(i.customerName)}</span><span>${esc(moneyText(i.remaining))}</span></summary><p class="mini" style="white-space:normal;margin:6px 0 0">${esc(d.status)}</p></details></li>`;
+    })
+    .join("");
   return (
     `<section class="panel" style="margin-top:20px"><div class="panelhead"><div><h2>Who to call first about overdue money (estimate)</h2>` +
     `<p class="sub">Ranked by risk, then by amount. Each customer is compared with how late they usually pay, learned from their paid invoices in the last 12 months. High: well past their normal delay, or more than 180 days late. Watch: later than normal for them. Low: within their normal delay. Worked out inside the app; nothing is sent outside.</p></div></div>` +
@@ -77,7 +84,7 @@ export function callListHtml(invoices: readonly DemoOpen[] = DEMO_INVOICES): str
         (list.withoutHistory > 0 ? `<p class="mini">${list.withoutHistory} customer${list.withoutHistory === 1 ? " has" : "s have"} too few paid invoices, so the risk comes from age alone.</p>` : "")) +
     (also ? `<p style="margin:12px 0 0" data-testid="call-list-missing">${esc(also)}</p>` : "") +
     (missing.invoices.length > 0
-      ? `<details ${empty !== null ? "open " : ""}style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Invoices with no due date (${missing.invoices.length} · ${esc(moneyText(missing.amount))})</summary><p class="mini">Ask finance to add the due date in Alpha and upload the unpaid-invoices file again.</p><ul style="list-style:none;margin:0;padding:0">${missingRows}</ul></details>`
+      ? `<details ${empty !== null ? "open " : ""}style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Invoices with no due date (${missing.invoices.length} · ${esc(moneyText(missing.amount))})</summary><p class="mini">Open an invoice to see what Alpha says about it. Ask finance to add the due date in Alpha and upload the unpaid-invoices file again.</p><ul style="list-style:none;margin:0;padding:0">${missingRows}</ul></details>`
       : "") +
     `</section>`
   );

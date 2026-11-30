@@ -23,6 +23,7 @@ describe("demo panels: the three trust fixes", () => {
     const t = plain(callListHtml([{ account: "Example Hospital", value: 5000, due: null, id: "INV-77" }]));
     expect(t).toContain("No confirmed overdue invoices · JOD 5,000 needs a due date.");
     expect(t).toContain("Invoice INV-77 · Example Hospital JOD 5,000");
+    expect(t).toContain("JOD 5,000 unpaid, and Alpha has no due date for this invoice, so nobody can say whether it is late.");
     expect(t).not.toContain("Nothing is overdue");
   });
 

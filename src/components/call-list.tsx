@@ -1,5 +1,6 @@
 import { CustomerLink } from "@/components/customer-link";
 import { callListEmptyText, missingDueText, type CallList, type CallRisk } from "@/core/collections";
+import { invoiceHref } from "@/core/invoice-detail";
 import { daysText, jod } from "@/lib/format";
 
 const TONE: Record<CallRisk, string> = {
@@ -84,12 +85,16 @@ function MissingDueList({ list }: { list: CallList }) {
       <summary className="cursor-pointer font-medium">
         Invoices with no due date ({m.length} · {jod(list.missingDueDate.amount)})
       </summary>
-      <p className="mt-1 text-xs text-muted">Ask finance to add the due date in Alpha and upload the unpaid-invoices file again. Until then these are counted in the unpaid total but cannot be called overdue.</p>
+      <p className="mt-1 text-xs text-muted">Open an invoice to see its lines and payments. Ask finance to add the due date in Alpha and upload the unpaid-invoices file again. Until then these are counted in the unpaid total but cannot be called overdue.</p>
       <ul className="mt-2 divide-y divide-line">
         {m.map((i) => (
           <li key={i.invoiceNo} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
             <span>
-              Invoice <b>{i.invoiceNo}</b> · <CustomerLink code={i.customerCode} name={i.customerName} /> <span className="text-xs text-muted">{i.customerCode}</span>
+              Invoice{" "}
+              <a href={invoiceHref(i.invoiceNo)} className="font-semibold text-brand underline underline-offset-2">
+                {i.invoiceNo}
+              </a>{" "}
+              · <CustomerLink code={i.customerCode} name={i.customerName} /> <span className="text-xs text-muted">{i.customerCode}</span>
             </span>
             <span className="tabular-nums">{jod(i.remaining)}</span>
           </li>
