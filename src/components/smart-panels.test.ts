@@ -16,6 +16,7 @@ describe("Who to call first panel (rendered)", () => {
     expect(text(html)).not.toContain("Nothing is overdue");
     expect(text(html)).toContain("Invoice INV-77 · Hospital C9 C9 JOD 5,000");
     expect(html).toContain('href="/accounts/all?q=C9"');
+    expect(html).toContain('href="/finance/invoices/INV-77"');
   });
 
   it("mixed: ranked list plus the missing-date count and balance", () => {

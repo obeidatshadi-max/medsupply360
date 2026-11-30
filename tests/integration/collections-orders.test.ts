@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import { runImport, type Db } from "@/db/import-writer";
 import { companyCallList } from "@/lib/collections";
+import { companyInvoice } from "@/lib/invoice-detail";
 import { companyOrderPlan, companyStockPolicy } from "@/lib/order-suggestions";
 import { companyStockRisk } from "@/lib/stock-risk";
 
@@ -85,6 +86,12 @@ describe("unpaid invoices with no due date reach the panel, scoped to the compan
       ["C1", 700],
       ["C2", 300],
     ]);
+    const k1 = (await companyInvoice(a, "K1"))!;
+    expect(k1).toMatchObject({ invoiceNo: "K1", customerCode: "C2", dueDate: null, dueState: "missing", unpaid: 5000, netSales: 5000 });
+    expect((await companyInvoice(a, "K2"))!.dueState).toBe("settled");
+    // Another company's invoice number is not found from this company, and vice versa.
+    expect(await companyInvoice(a, "X1")).toBeNull();
+    expect((await companyInvoice(b, "X1"))!.customerCode).toBe("D1");
     const other = (await companyCallList(b))!;
     expect(other.missingDueDate.invoices.map((i) => i.invoiceNo)).toEqual(["X1"]);
     expect(other.lines).toEqual([]);
