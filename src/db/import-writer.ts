@@ -19,6 +19,7 @@ import { validateImport, type Issue } from "@/core/import/validate";
 import { SPECS, type ImportKind, type RowRef } from "@/core/import/specs";
 import * as schema from "./schema";
 import {
+  customerBalanceSnapshots,
   customers,
   importBatches,
   installedUnits,
@@ -235,7 +236,7 @@ async function resolve(tx: Tx, companyId: string, kind: ImportKind, input: RowRe
   const warnings: Issue[] = [];
   const values = (k: string) => input.map((r) => r.values[k]).filter((v): v is string => typeof v === "string");
 
-  const needsCustomers = ["sales", "invoice_totals", "receipts", "open_invoices", "installed_units"].includes(kind);
+  const needsCustomers = ["sales", "invoice_totals", "receipts", "open_invoices", "customer_balances", "installed_units"].includes(kind);
   const needsProducts = ["sales", "stock_snapshot", "stock_transactions", "installed_units"].includes(kind);
   // Tender results name items by the authority's own code, which is often not in our product list: such an item is kept
   // as text and a warning says so, instead of rejecting years of history.
@@ -261,7 +262,9 @@ async function resolve(tx: Tx, companyId: string, kind: ImportKind, input: RowRe
       : null;
 
   // Invoice totals may name the customer without a code, and must not overwrite an invoice already loaded line by line.
-  const nameIndex = kind === "invoice_totals" ? await customersByName(tx, companyId) : null;
+  const nameIndex = kind === "invoice_totals" || kind === "customer_balances" ? await customersByName(tx, companyId) : null;
+  const matchedByName = { row: 0, count: 0 };
+  const balanceSeen = new Set<string>();
   const detailed = kind === "invoice_totals" ? await invoicesWithProductLines(tx, companyId, [...invoiceIds.values()].map((x) => x.id)) : null;
   const newCustomers = new Map<string, string>();
 
@@ -294,6 +297,41 @@ async function resolve(tx: Tx, companyId: string, kind: ImportKind, input: RowRe
         if (!peopleIndex.suppliers.has(supplier.toLowerCase())) warnings.push({ row: r.row, reason: `supplier "${supplier}" is not in the product list yet, so no product matches it` });
       }
       rows.push({ row: r.row, values: id ? { ...v, _existingId: id } : v });
+      continue;
+    }
+
+    // A balance statement lists every customer with a balance. Matched by code, then by name (customers first loaded
+    // from an invoice-totals file are known by name only); a customer found neither way is added when the file is saved,
+    // because one unknown line must not block a list that replaces the whole snapshot.
+    if (kind === "customer_balances") {
+      const byCode = strOrNull(v.customerCode);
+      const name = strOrNull(v.customerName);
+      const once = (resolved: string) => {
+        if (!balanceSeen.has(resolved)) return balanceSeen.add(resolved), true;
+        rejected.push({ row: r.row, reason: `customer ${resolved} appears on two lines of this file (matched by code or by name)` });
+        return false;
+      };
+      if (byCode !== null && customerIds.has(byCode)) {
+        if (once(byCode)) rows.push(r);
+        continue;
+      }
+      const known = name === null ? undefined : nameIndex!.get(nameKey(name));
+      if (known === null) {
+        rejected.push({ row: r.row, reason: `customer name "${name}" is used by more than one customer in the customer list, and the code "${byCode ?? ""}" matches none of them` });
+        continue;
+      }
+      if (known) {
+        customerIds.set(known.code, known.id);
+        if (!once(known.code)) continue;
+        if (byCode !== null && matchedByName.count++ === 0) matchedByName.row = r.row;
+        rows.push({ row: r.row, values: { ...v, customerCode: known.code } });
+        continue;
+      }
+      const added = byCode ?? codeForName(name!);
+      if (!once(added)) continue;
+      newCustomers.set(added, name ?? added);
+      if (!customerIds.has(added)) customerIds.set(added, `new:${added}`);
+      rows.push({ row: r.row, values: { ...v, customerCode: added, _newCustomer: added } });
       continue;
     }
 
@@ -358,6 +396,13 @@ async function resolve(tx: Tx, companyId: string, kind: ImportKind, input: RowRe
       continue;
     }
     rows.push(r);
+  }
+  if (matchedByName.count > 0) {
+    warnings.push({
+      row: matchedByName.row,
+      reason: `${matchedByName.count} customer${matchedByName.count === 1 ? " was" : "s were"} matched by name, because the code in this file is not the code in the customer list`,
+    });
+    warnings.sort((a, b) => a.row - b.row);
   }
   return { rows, rejected, warnings, customerIds, productIds, invoiceIds, newCustomers };
 }
@@ -603,6 +648,40 @@ async function write(tx: Tx, companyId: string, batchId: string, userId: string 
               snapshotDate: snapshotDate!,
               invoiceId: ids.get(str(r.values.invoiceNo))!,
               remainingAmount: str(r.values.remainingAmount),
+              importBatchId: batchId,
+            })),
+          )
+          .then(() => undefined),
+      );
+      return;
+    }
+
+    case "customer_balances": {
+      // Customers the statement lists but the customer list does not have yet: added with their code and name.
+      const added = [...res.newCustomers].filter(([code]) => rows.some((r) => r.values._newCustomer === code));
+      await inChunks(added, (chunk) =>
+        tx
+          .insert(customers)
+          .values(chunk.map(([code, name]) => ({ companyId, code, name: name.slice(0, 300), importBatchId: batchId })))
+          .onConflictDoNothing({ target: [customers.companyId, customers.code] })
+          .then(() => undefined),
+      );
+      for (const [code, id] of await idsByCode(tx, customers, companyId, added.map(([code]) => code))) res.customerIds.set(code, id);
+      // A new statement for a date replaces that date's balances; other dates are left alone.
+      await tx.delete(customerBalanceSnapshots).where(and(eq(customerBalanceSnapshots.companyId, companyId), eq(customerBalanceSnapshots.snapshotDate, snapshotDate!)));
+      const amountOrNull = (v: unknown) => (v == null ? null : str(v));
+      await inChunks(rows, (chunk) =>
+        tx
+          .insert(customerBalanceSnapshots)
+          .values(
+            chunk.map((r) => ({
+              companyId,
+              snapshotDate: snapshotDate!,
+              customerId: cust(r),
+              balance: str(r.values.balance),
+              openingBalance: amountOrNull(r.values.openingBalance),
+              periodDebit: amountOrNull(r.values.periodDebit),
+              periodCredit: amountOrNull(r.values.periodCredit),
               importBatchId: batchId,
             })),
           )
@@ -932,8 +1011,10 @@ async function write(tx: Tx, companyId: string, batchId: string, userId: string 
 }
 
 /** True while some rows of this point-in-time upload are still the saved list (no later upload replaced them). */
+const snapshotTable = (kind: ImportKind) => (kind === "open_invoices" ? openInvoiceSnapshots : kind === "customer_balances" ? customerBalanceSnapshots : stockSnapshots);
+
 async function snapshotStillInUse(tx: Tx, kind: ImportKind, batchId: string): Promise<boolean> {
-  const table = kind === "open_invoices" ? openInvoiceSnapshots : stockSnapshots;
+  const table = snapshotTable(kind);
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(table).where(eq(table.importBatchId, batchId));
   return (row?.n ?? 0) > 0;
 }
@@ -943,14 +1024,14 @@ async function snapshotStillInUse(tx: Tx, kind: ImportKind, batchId: string): Pr
  * it is often a partial or filtered export: say so before (and after) it replaces the full list.
  */
 async function snapshotShrinkWarning(tx: Tx, companyId: string, kind: ImportKind, snapshotDate: string, newRows: number): Promise<string | null> {
-  const table = kind === "open_invoices" ? openInvoiceSnapshots : stockSnapshots;
+  const table = snapshotTable(kind);
   const [row] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(table)
     .where(and(eq(table.companyId, companyId), eq(table.snapshotDate, snapshotDate)));
   const saved = row?.n ?? 0;
   if (saved < 10 || newRows >= saved / 2) return null;
-  const what = kind === "open_invoices" ? "unpaid invoices" : "stock lines";
+  const what = kind === "open_invoices" ? "unpaid invoices" : kind === "customer_balances" ? "customer balances" : "stock lines";
   return `Check this file: it has ${newRows} ${what}, but the list already saved for ${snapshotDate} has ${saved}. Saving replaces the whole list for that date. If this file is only part of the list, export the full list from Alpha instead.`;
 }
 

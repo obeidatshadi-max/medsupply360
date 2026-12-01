@@ -183,6 +183,13 @@
       "when": 1795969099805,
       "tag": "0025_stock_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796131245059,
+      "tag": "0026_customer_balances",
+      "breakpoints": true
     }
   ]
 }

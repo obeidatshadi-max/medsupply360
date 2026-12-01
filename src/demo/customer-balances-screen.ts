@@ -1,0 +1,54 @@
+/**
+ * The demo's "Customer balances" panel on Finance. It runs the SAME calculation code as the live app
+ * (`buildCustomerBalances`) on made-up balances worked out from the page's own demo invoices, so another customer's
+ * profile shows its own names. One made-up credit balance (an advance payment) shows how the app lists credits apart.
+ */
+import { buildCustomerBalances, type CustomerBalanceRow } from "@/core/customer-balances";
+import { DEMO_AS_OF, invoices as DEMO_INVOICES, type DemoInvoice } from "./dataset";
+
+const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+/** Same money style as the live app: fils only when present. */
+const money = (n: number) => `JOD ${n.toLocaleString("en-US", { maximumFractionDigits: 3 })}`;
+
+export const DEMO_CREDIT_ACCOUNT = "Demo account with an advance payment";
+
+/** Made-up statement lines: each demo account owes what its invoices show; opening and period amounts are invented. */
+export function demoCustomerBalances(invoices: readonly Pick<DemoInvoice, "account" | "value">[] = DEMO_INVOICES) {
+  const owed = new Map<string, number>();
+  for (const i of invoices) owed.set(i.account, (owed.get(i.account) ?? 0) + i.value);
+  const rows: CustomerBalanceRow[] = [...owed].map(([name, balance], n) => {
+    const opening = Math.round(balance * 0.6);
+    const periodDebit = Math.round(balance * 1.5);
+    return { customerCode: `DEMO-C${String(n + 1).padStart(3, "0")}`, customerName: name, balance, openingBalance: opening, periodDebit, periodCredit: opening + periodDebit - balance };
+  });
+  rows.push({ customerCode: "DEMO-C900", customerName: DEMO_CREDIT_ACCOUNT, balance: -4250, openingBalance: 0, periodDebit: 1750, periodCredit: 6000 });
+  return buildCustomerBalances(rows, DEMO_AS_OF);
+}
+
+function tableHtml(rows: CustomerBalanceRow[]): string {
+  const heads = ["Customer", "Balance", "Opening balance", "Billed in period", "Paid or credited in period"];
+  const cell = (label: string, body: string, right = true) => `<td data-label="${esc(label)}"${right ? ' style="text-align:right"' : ""}><div>${body}</div></td>`;
+  const amount = (n: number | null) => (n === null ? "—" : money(n));
+  const body = rows
+    .map(
+      (c) =>
+        `<tr>${cell(heads[0]!, `<b>${esc(c.customerName)}</b> <span class="mini">${esc(c.customerCode)}</span>`, false)}${cell(heads[1]!, money(c.balance))}${cell(heads[2]!, amount(c.openingBalance))}${cell(heads[3]!, amount(c.periodDebit))}${cell(heads[4]!, amount(c.periodCredit))}</tr>`,
+    )
+    .join("");
+  return `<div class="tablewrap"><table><thead><tr>${heads.map((h, i) => `<th${i > 0 ? ' style="text-align:right"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+export function customerBalancesHtml(invoices: readonly Pick<DemoInvoice, "account" | "value">[] = DEMO_INVOICES): string {
+  const b = demoCustomerBalances(invoices);
+  const card = (label: string, value: string, note: string) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`;
+  return (
+    `<section class="panel" style="margin-top:20px" data-testid="customer-balances"><div class="panelhead"><div><h2>Customer balances on ${esc(b.asOf)}</h2>` +
+    `<p class="sub">From the customer balance statement (one line per customer). It has no invoices, so it shows how much is owed, not how late. It is a separate source from the unpaid invoices: the two are never added together.</p></div></div>` +
+    `<div class="stats">${card("Customers owe us", money(b.owed.total), `${b.owed.customers} customer${b.owed.customers === 1 ? "" : "s"} with a debit balance`)}${card("We owe customers", money(Math.abs(b.credit.total)), `${b.credit.customers} credit balance${b.credit.customers === 1 ? "" : "s"}`)}${card("Customers on the statement", String(b.customers), `On ${b.asOf}`)}</div>` +
+    `<h3 style="font-size:14px;margin:16px 0 6px">Largest balances owed to us</h3>${tableHtml(b.topOwed)}` +
+    (b.credits.length > 0
+      ? `<h3 style="font-size:14px;margin:16px 0 6px">Credit balances (we owe these customers)</h3><p class="mini" style="white-space:normal">Often an advance payment, a return not yet refunded, or an account that is not really a customer. Check each one.</p>${tableHtml(b.credits)}`
+      : "") +
+    `</section>`
+  );
+}

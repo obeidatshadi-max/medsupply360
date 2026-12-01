@@ -16,6 +16,8 @@ import { requireUser } from "@/lib/auth/current-user";
 import { businessToday } from "@/lib/business-date";
 import { companyReceivables } from "@/lib/receivables";
 import { companyCallList } from "@/lib/collections";
+import { companyCustomerBalances } from "@/lib/customer-balances";
+import { CustomerBalancesSection } from "@/components/customer-balances";
 import { CallListSection } from "@/components/call-list";
 import { companyCash } from "@/lib/cash";
 import { companySalesByLine } from "@/lib/sales-by-line";
@@ -39,11 +41,12 @@ export default async function FinancePage() {
   const today = businessToday();
   const d = await companyDataSummary(user.companyId);
   const line = await currentLine();
-  const [r, allSales, cash, calls] = await Promise.all([
+  const [r, allSales, cash, calls, balances] = await Promise.all([
     companyReceivables(user.companyId),
     companySalesByLine(user.companyId, windowEnd(today, d.latestInvoice)),
     companyCash(user.companyId, windowEnd(today, d.latestReceipt)),
     companyCallList(user.companyId),
+    companyCustomerBalances(user.companyId),
   ]);
   const sales = salesForLine(allSales, line);
   const salesSection = (
@@ -59,9 +62,14 @@ export default async function FinancePage() {
         <PageHeading
           eyebrow={`${user.companyName} · Finance & profitability`}
           title="Sales, margin and receivables"
-          sub="You have not imported the unpaid-invoices file yet. Import it (file E05) to see how much customers owe and how late they are."
+          sub={
+            balances
+              ? "You have not imported the unpaid-invoices file yet, so how late customers pay is not known. What each customer owes comes from the customer balance statement below. Import the unpaid-invoices file (E05) to see the ages."
+              : "You have not imported the unpaid-invoices file yet. Import it (file E05) to see how much customers owe and how late they are."
+          }
         />
         {salesSection}
+        {balances ? <CustomerBalancesSection b={balances} alsoUnpaidInvoices={false} /> : null}
         {user.role === "owner" ? (
           <a href="/imports" className="rounded-[7px] bg-brand px-4 py-2 text-sm font-semibold text-brand-ink hover:bg-[#125747]">
             Import data
@@ -123,6 +131,7 @@ export default async function FinancePage() {
       </section>
 
       {calls ? <CallListSection list={calls} /> : null}
+      {balances ? <CustomerBalancesSection b={balances} alsoUnpaidInvoices /> : null}
 
       <section aria-label="Customers with most overdue" className="mt-5">
         <h2 className="text-sm font-semibold">Customers with the most late payments</h2>

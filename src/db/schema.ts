@@ -115,6 +115,7 @@ export const importKind = pgEnum("import_kind", [
   "sales_people", // manual sales force and targets
   "tender_results", // award results from the authorities, plus our own bids
   "invoice_totals", // sales invoices report: one line per invoice, no product lines
+  "customer_balances", // balance statement: what each customer owes on one date, no invoices
 ]);
 export const importStatus = pgEnum("import_status", ["accepted", "partial", "rejected"]);
 
@@ -375,6 +376,32 @@ export const openInvoiceSnapshots = pgTable(
   (t) => [
     uniqueIndex("open_invoice_snapshots_uniq").on(t.companyId, t.snapshotDate, t.invoiceId),
     foreignKey({ columns: [t.companyId, t.invoiceId], foreignColumns: [invoices.companyId, invoices.id] }),
+    foreignKey({ columns: [t.companyId, t.importBatchId], foreignColumns: [importBatches.companyId, importBatches.id] }),
+  ],
+);
+
+/**
+ * What each customer owes on a snapshot date, from a balance statement (no invoices). A new file for the same date
+ * replaces that date's rows. Balance is positive when the customer owes us and negative when we owe them (a credit).
+ */
+export const customerBalanceSnapshots = pgTable(
+  "customer_balance_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id),
+    snapshotDate: date("snapshot_date").notNull(),
+    customerId: uuid("customer_id").notNull(),
+    balance: numeric("balance", { precision: 14, scale: 3 }).notNull(),
+    openingBalance: numeric("opening_balance", { precision: 14, scale: 3 }),
+    periodDebit: numeric("period_debit", { precision: 14, scale: 3 }),
+    periodCredit: numeric("period_credit", { precision: 14, scale: 3 }),
+    importBatchId: uuid("import_batch_id"),
+  },
+  (t) => [
+    uniqueIndex("customer_balance_snapshots_uniq").on(t.companyId, t.snapshotDate, t.customerId),
+    foreignKey({ columns: [t.companyId, t.customerId], foreignColumns: [customers.companyId, customers.id] }),
     foreignKey({ columns: [t.companyId, t.importBatchId], foreignColumns: [importBatches.companyId, importBatches.id] }),
   ],
 );

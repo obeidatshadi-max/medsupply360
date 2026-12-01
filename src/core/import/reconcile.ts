@@ -111,6 +111,24 @@ export function reconcile(kind: ImportKind, rows: RowRef[], snapshotDate: string
       lines.push({ label: "No due date (age unknown)", value: `${count(undated.length)} invoices, ${jod(sum(undated, "remainingAmount"))}` });
       break;
     }
+    case "customer_balances": {
+      // Customers who owe us and customers we owe (credit balances) are totalled apart: netting them hides both.
+      // Within 5 fils of zero is the report's rounding: neither owed nor a credit (the same rule as the Finance page).
+      const owing = rows.filter((r) => fils(r.values.balance) > 5);
+      const credit = rows.filter((r) => fils(r.values.balance) < -5);
+      lines.push({ label: "Snapshot date", value: snapshotDate ?? "none" });
+      lines.push({ label: "Customers listed", value: count(rows.length) });
+      lines.push({ label: "Owed to us (debit balances)", value: `${count(owing.length)} customers, ${jod(sum(owing, "balance"))}` });
+      lines.push({ label: "We owe them (credit balances)", value: `${count(credit.length)} customers, ${jod(sum(credit, "balance"))}` });
+      lines.push({ label: "Net of all balances", value: jod(sum(rows, "balance")) });
+      // Opening balance + debits - credits should give the closing balance. A few fils is the report's own rounding.
+      const checked = rows.filter((r) => r.values.openingBalance != null && r.values.periodDebit != null && r.values.periodCredit != null);
+      if (checked.length > 0) {
+        const off = checked.filter((r) => Math.abs(fils(r.values.openingBalance) + fils(r.values.periodDebit) - fils(r.values.periodCredit) - fils(r.values.balance)) > 5);
+        lines.push({ label: "Opening + debits − credits ≠ balance", value: off.length === 0 ? "none" : `${count(off.length)} customers: check them in Alpha` });
+      }
+      break;
+    }
     case "stock_snapshot": {
       const owned = rows.filter((r) => r.values.owned !== false);
       const notOwned = rows.filter((r) => r.values.owned === false);
