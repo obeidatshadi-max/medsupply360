@@ -17,7 +17,7 @@ import { businessToday } from "@/lib/business-date";
 import { companyReceivables } from "@/lib/receivables";
 import { companyCallList } from "@/lib/collections";
 import { companyCustomerBalances } from "@/lib/customer-balances";
-import { CustomerBalancesSection } from "@/components/customer-balances";
+import { CustomerBalancesSection, FilePeriods } from "@/components/customer-balances";
 import { CallListSection } from "@/components/call-list";
 import { companyCash } from "@/lib/cash";
 import { companySalesByLine } from "@/lib/sales-by-line";
@@ -49,6 +49,9 @@ export default async function FinancePage() {
     companyCustomerBalances(user.companyId),
   ]);
   const sales = salesForLine(allSales, line);
+  // The loaded invoice dates, shown beside the balance statement's own period so the two are not read as one.
+  const salesPeriod = d.invoices > 0 ? { from: allSales.from, to: allSales.to } : null;
+  const periods = <FilePeriods sales={salesPeriod} b={balances} />;
   const salesSection = (
     <>
       <LineFilter current={line} note="Sales and margin follow the line you choose. Cash collected and unpaid invoices are not split by line." />
@@ -68,8 +71,9 @@ export default async function FinancePage() {
               : "You have not imported the unpaid-invoices file yet. Import it (file E05) to see how much customers owe and how late they are."
           }
         />
+        {periods}
         {salesSection}
-        {balances ? <CustomerBalancesSection b={balances} alsoUnpaidInvoices={false} /> : null}
+        {balances ? <CustomerBalancesSection b={balances} alsoUnpaidInvoices={false} sales={salesPeriod} /> : null}
         {user.role === "owner" ? (
           <a href="/imports" className="rounded-[7px] bg-brand px-4 py-2 text-sm font-semibold text-brand-ink hover:bg-[#125747]">
             Import data
@@ -95,6 +99,7 @@ export default async function FinancePage() {
       <p className="mb-4">
         <AssignActionLink role={user.role} title="Recover overdue balances" evidence={`Review the unpaid invoices as of ${r.asOf}: confirm acceptance documents and an agreed payment plan.`} responsible="Finance manager" label="Assign collection follow-up →" />
       </p>
+      {periods}
       {salesSection}
       <h2 className="mb-3 mt-8 text-sm font-semibold">
         <InfoTerm term="Receivables">Receivables (money customers owe you)</InfoTerm>
@@ -131,7 +136,7 @@ export default async function FinancePage() {
       </section>
 
       {calls ? <CallListSection list={calls} /> : null}
-      {balances ? <CustomerBalancesSection b={balances} alsoUnpaidInvoices /> : null}
+      {balances ? <CustomerBalancesSection b={balances} alsoUnpaidInvoices sales={salesPeriod} /> : null}
 
       <section aria-label="Customers with most overdue" className="mt-5">
         <h2 className="text-sm font-semibold">Customers with the most late payments</h2>

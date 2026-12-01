@@ -4,7 +4,8 @@
  * profile shows its own names. One made-up credit balance (an advance payment) shows how the app lists credits apart.
  */
 import { buildCustomerBalances, type CustomerBalanceRow } from "@/core/customer-balances";
-import { movementPeriod, periodNote } from "@/lib/balance-period";
+import { filePeriods, movementPeriod, periodNote } from "@/lib/balance-period";
+import { dayText } from "@/lib/format";
 import { DEMO_AS_OF, invoices as DEMO_INVOICES, type DemoInvoice } from "./dataset";
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -42,13 +43,20 @@ function tableHtml(rows: CustomerBalanceRow[], period: string, first = "Customer
   return `<div class="tablewrap"><table><thead><tr>${heads.map((h, i) => `<th${i > 0 ? ' style="text-align:right"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+/** The demo's sales cover its DEMO_PERIOD (Jan-Sep 2026): shown beside the statement's own period, as in the app. */
+export const DEMO_SALES_WINDOW = { from: "2026-01-01", to: "2026-09-30" };
+
 export function customerBalancesHtml(invoices: readonly Pick<DemoInvoice, "account" | "value">[] = DEMO_INVOICES): string {
   const b = demoCustomerBalances(invoices);
   const card = (label: string, value: string, note: string) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`;
+  const periods = filePeriods(DEMO_SALES_WINDOW, b);
+  const box = periods
+    ? `<div class="note" style="margin:0 0 12px;padding:10px 12px;border:1px solid #b18b42;border-radius:8px;white-space:normal" data-testid="file-periods"><b>Two files, two periods</b><br>The figures on this page come from files that cover different dates. Read each figure with its own dates.${periods.map((r) => `<div style="margin-top:6px"><b>${esc(r.file)}:</b> ${esc(r.covers)}. <span class="mini" style="white-space:normal">${esc(r.use)}</span></div>`).join("")}</div>`
+    : "";
   return (
-    `<section class="panel" style="margin-top:20px" data-testid="customer-balances"><div class="panelhead"><div><h2>Customer balances on ${esc(b.asOf)}</h2>` +
-    `<p class="sub">From the customer balance statement (one line per customer). It has no invoices, so it shows how much is owed, not how late. It is a separate source from the unpaid invoices: the two are never added together.</p><p class="sub">${esc(periodNote(b))}</p></div></div>` +
-    `<div class="stats">${card("Customers owe us", money(b.owed.total), `${b.owed.customers} customer${b.owed.customers === 1 ? "" : "s"} with a debit balance`)}${card("We owe customers", money(Math.abs(b.credit.total)), `${b.credit.customers} credit balance${b.credit.customers === 1 ? "" : "s"}`)}${card("Customers on the statement", String(b.customers), `On ${b.asOf}`)}${b.suppliers.accounts > 0 ? card("We owe suppliers", money(b.suppliers.total), `${b.suppliers.accounts} supplier account${b.suppliers.accounts === 1 ? "" : "s"} on the same statement`) : ""}</div>` +
+    `<section class="panel" style="margin-top:20px" data-testid="customer-balances">${box}<div class="panelhead"><div><h2>Customer balances on ${esc(dayText(b.asOf))}</h2>` +
+    `<p class="sub">From the customer balance statement (one line per customer). It has no invoices, so it shows how much is owed, not how late. It is a separate source from the unpaid invoices: the two are never added together.</p><p class="sub">${esc(periodNote(b, DEMO_SALES_WINDOW))}</p></div></div>` +
+    `<div class="stats">${card("Customers owe us", money(b.owed.total), `${b.owed.customers} customer${b.owed.customers === 1 ? "" : "s"} with a debit balance`)}${card("We owe customers", money(Math.abs(b.credit.total)), `${b.credit.customers} credit balance${b.credit.customers === 1 ? "" : "s"}`)}${card("Customers on the statement", String(b.customers), `On ${dayText(b.asOf)}`)}${b.suppliers.accounts > 0 ? card("We owe suppliers", money(b.suppliers.total), `${b.suppliers.accounts} supplier account${b.suppliers.accounts === 1 ? "" : "s"} on the same statement`) : ""}</div>` +
     `<h3 style="font-size:14px;margin:16px 0 6px">Largest balances owed to us</h3>${tableHtml(b.topOwed, movementPeriod(b))}` +
     (b.credits.length > 0
       ? `<h3 style="font-size:14px;margin:16px 0 6px">Credit balances (we owe these customers)</h3><p class="mini" style="white-space:normal">Often an advance payment, a return not yet refunded, or an account that is not really a customer. Check each one.</p>${tableHtml(b.credits, movementPeriod(b))}`
