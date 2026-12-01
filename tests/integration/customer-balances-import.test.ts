@@ -50,20 +50,23 @@ beforeAll(async () => {
 afterAll(async () => client.close());
 
 describe("customer balances import", () => {
-  it("a check saves nothing and totals what is owed and what we owe apart; a supplier account is not counted", async () => {
+  it("a check saves nothing and totals what is owed, what we owe customers and supplier accounts apart", async () => {
     const out = await imp(a, "customer_balances", statement([...SAMPLE_LINES, SUPPLIER_LINE]), { dryRun: true });
-    expect(out).toMatchObject({ state: "done", wrote: false, rowsAccepted: 3, rowsRejected: 0, snapshotDate: "2026-10-31" });
+    expect(out).toMatchObject({ state: "done", wrote: false, rowsAccepted: 4, rowsRejected: 0, snapshotDate: "2026-10-31" });
     expect(summary(out, "Owed to us (debit balances)")).toBe("1 customers, 1,500.000 JOD");
     expect(summary(out, "We owe them (credit balances)")).toBe("1 customers, -600.000 JOD");
     expect(summary(out, "Opening + debits − credits ≠ balance")).toBe("none");
+    expect(summary(out, "Supplier accounts (kept apart)")).toBe("1 accounts, -6,000.000 JOD");
     expect(await count("customer_balance_snapshots", a)).toBe(0);
   });
 
   it("saves every line: by code, by name, and adds the customer the list does not have", async () => {
     const customersBefore = await count("customers", a);
     const out = await imp(a, "customer_balances", statement([...SAMPLE_LINES, SUPPLIER_LINE]));
-    expect(out).toMatchObject({ state: "done", wrote: true, status: "accepted", rowsAccepted: 3 });
+    expect(out).toMatchObject({ state: "done", wrote: true, status: "accepted", rowsAccepted: 4 });
+    // The supplier is saved as a supplier balance, never as a customer.
     expect(await q(`select count(*)::int n from customers where company_id = $1 and code like '2%'`, [a])).toEqual([{ n: 0 }]);
+    expect(await q(`select account_code, account_name, balance::text from supplier_balance_snapshots where company_id = $1`, [a])).toEqual([{ account_code: "21200000009", account_name: "مورد تجريبي", balance: "-6000.000" }]);
     expect(out.warnings.map((w) => w.reason)).toEqual(["1 customer was matched by name, because the code in this file is not the code in the customer list"]);
     // Only the customer neither code nor name found is new; the one known by name is not created twice.
     expect(await count("customers", a)).toBe(customersBefore + 1);
@@ -77,6 +80,7 @@ describe("customer balances import", () => {
     expect(r).toMatchObject({ asOf: "2026-10-31", customers: 3, owed: { total: 1500, customers: 1 }, credit: { total: -600, customers: 1 }, notAddingUp: 0 });
     expect(r!.topOwed.map((c) => c.customerName)).toEqual(["مستشفى تجريبي"]);
     expect(r!.credits.map((c) => c.customerCode)).toEqual(["11200000003"]);
+    expect(r!.suppliers).toMatchObject({ total: 6000, accounts: 1 });
     expect(await companyCustomerBalances(b)).toBeNull();
   });
 
@@ -85,6 +89,8 @@ describe("customer balances import", () => {
     const out = await imp(a, "customer_balances", statement(lines));
     expect(out).toMatchObject({ state: "done", wrote: true, rowsAccepted: 3 });
     expect(await count("customer_balance_snapshots", a)).toBe(3);
+    // The new statement has no supplier line: that date's supplier balance is replaced too.
+    expect(await count("supplier_balance_snapshots", a)).toBe(0);
     expect((await companyCustomerBalances(a))!.owed.total).toBe(1000);
     expect((await imp(a, "customer_balances", statement(lines))).state).toBe("already_imported");
   });

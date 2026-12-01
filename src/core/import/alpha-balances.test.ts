@@ -9,12 +9,12 @@ describe("Alpha customer balance statement", () => {
     const out = readAlphaBalanceStatement(alphaBalanceGrid(SAMPLE_LINES));
     expect(out?.kind).toBe("grid");
     const data = out!.kind === "grid" ? out!.grid.data : [];
-    expect(data[0]).toEqual(["Snapshot Date", "Customer Code", "Customer Name", "Opening Balance", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit", "Balance"]);
+    expect(data[0]).toEqual(["Snapshot Date", "Customer Code", "Customer Name", "Opening Balance", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit", "Balance", "Account Type"]);
     // The period end, not the print date or the 1899 placeholder; credits stay negative; the group, subtotal, total and footer lines are gone.
     expect(data.slice(1)).toEqual([
-      ["2026-10-31", "11200000001", "مستشفى تجريبي", "1000.000", "5000.000", "4500.000", "1500.000", "0.000", "1500.000"],
-      ["2026-10-31", "11200000002", "مركز المثال الطبي", "200.000", "300.000", "500.001", "0.000", "-0.001", "-0.001"],
-      ["2026-10-31", "11200000003", "شركة المجموعة التجريبية", "-900.000", "400.000", "100.000", "0.000", "-600.000", "-600.000"],
+      ["2026-10-31", "11200000001", "مستشفى تجريبي", "1000.000", "5000.000", "4500.000", "1500.000", "0.000", "1500.000", "Customer"],
+      ["2026-10-31", "11200000002", "مركز المثال الطبي", "200.000", "300.000", "500.001", "0.000", "-0.001", "-0.001", "Customer"],
+      ["2026-10-31", "11200000003", "شركة المجموعة التجريبية", "-900.000", "400.000", "100.000", "0.000", "-600.000", "-600.000", "Customer"],
     ]);
   });
 
@@ -28,15 +28,17 @@ describe("Alpha customer balance statement", () => {
     expect(v.accepted.map((a) => a.values.balance)).toEqual(["1500.000", "-0.001", "-600.000"]);
   });
 
-  it("leaves out an account that is not a customer account (not starting with 1), and says so", () => {
+  it("keeps an account that is not a customer account (not starting with 1) apart as a supplier, and says so", () => {
     const out = readAlphaBalanceStatement(alphaBalanceGrid([...SAMPLE_LINES, SUPPLIER_LINE]));
     expect(out?.kind).toBe("grid");
     if (out?.kind !== "grid") return;
-    expect(out.grid.data.slice(1).map((r) => r[1])).toEqual(["11200000001", "11200000002", "11200000003"]);
-    expect(out.note).toBe("1 account not starting with 1 left out: not customer accounts (21200000009 مورد تجريبي)");
-    // The report's own total includes the supplier line: the check still runs on every printed line.
+    expect(out.grid.data.slice(1).map((r) => `${String(r[1])}:${String(r[9])}`)).toEqual(["11200000001:Customer", "11200000002:Customer", "11200000003:Customer", "21200000009:Supplier"]);
+    expect(out.note).toBe("1 account not starting with 1 kept apart as supplier balance, not customers (21200000009 مورد تجريبي)");
     const read = readSheetGrid(alphaBalanceGrid([...SAMPLE_LINES, SUPPLIER_LINE]));
-    expect(read).toMatchObject({ kind: "customer_balances", rows: 3, note: out.note });
+    expect(read).toMatchObject({ kind: "customer_balances", rows: 4, note: out.note });
+    const v = validateImport("customer_balances", read.csv, { today: "2026-12-01" });
+    expect(v.rejected).toEqual([]);
+    expect(v.accepted.map((a) => a.values.accountType)).toEqual(["customer", "customer", "customer", "supplier"]);
     expect(readAlphaBalanceStatement(alphaBalanceGrid(SAMPLE_LINES))).toMatchObject({ note: null });
   });
 
@@ -44,7 +46,7 @@ describe("Alpha customer balance statement", () => {
     const lines = [{ ...SAMPLE_LINES[0]!, code: "31200000001" }, { ...SAMPLE_LINES[1]!, code: "31200000002" }, SAMPLE_LINES[2]!];
     const out = readAlphaBalanceStatement(alphaBalanceGrid(lines));
     expect(out).toMatchObject({ kind: "grid", note: null });
-    if (out?.kind === "grid") expect(out.grid.data).toHaveLength(4);
+    if (out?.kind === "grid") expect(out.grid.data.slice(1).map((r) => r[9])).toEqual(["Customer", "Customer", "Customer"]);
   });
 
   it("offers nothing when the lines do not add up to the report's own total", () => {

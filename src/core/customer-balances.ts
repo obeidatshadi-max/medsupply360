@@ -26,12 +26,18 @@ export type CustomerBalancesReport = {
   credits: CustomerBalanceRow[];
   /** Customers whose opening balance + debits − credits does not give the closing balance. */
   notAddingUp: number;
+  /**
+   * Supplier accounts of the same statement (Alpha accounts starting with 2), never mixed with customers. `total` is
+   * what we owe them, as a positive amount; a supplier with a debit balance (they owe us, e.g. an advance) is listed too.
+   */
+  suppliers: { total: number; accounts: number; list: CustomerBalanceRow[] };
 };
 
 const fils = (n: number) => Math.round(n * 1000);
 const ZERO_FILS = 5;
 
-export function buildCustomerBalances(rows: CustomerBalanceRow[], asOf: string, topN = 10): CustomerBalancesReport {
+/** Supplier rows use the same shape: `customerCode` / `customerName` hold the supplier's account number and name. */
+export function buildCustomerBalances(rows: CustomerBalanceRow[], asOf: string, topN = 10, supplierRows: CustomerBalanceRow[] = []): CustomerBalancesReport {
   const owing = rows.filter((r) => fils(r.balance) > ZERO_FILS).sort((a, b) => b.balance - a.balance);
   const credits = rows.filter((r) => fils(r.balance) < -ZERO_FILS).sort((a, b) => a.balance - b.balance);
   const total = (list: CustomerBalanceRow[]) => list.reduce((s, r) => s + fils(r.balance), 0) / 1000;
@@ -50,5 +56,10 @@ export function buildCustomerBalances(rows: CustomerBalanceRow[], asOf: string, 
     topOwed: owing.slice(0, topN),
     credits,
     notAddingUp,
+    suppliers: {
+      total: -total(supplierRows.filter((r) => fils(r.balance) < -ZERO_FILS)),
+      accounts: supplierRows.filter((r) => Math.abs(fils(r.balance)) > ZERO_FILS).length,
+      list: supplierRows.filter((r) => Math.abs(fils(r.balance)) > ZERO_FILS).sort((a, b) => a.balance - b.balance),
+    },
   };
 }

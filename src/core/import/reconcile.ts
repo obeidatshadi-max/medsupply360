@@ -113,6 +113,9 @@ export function reconcile(kind: ImportKind, rows: RowRef[], snapshotDate: string
     }
     case "customer_balances": {
       // Customers who owe us and customers we owe (credit balances) are totalled apart: netting them hides both.
+      // Supplier accounts on the same statement are totalled on their own line, never with customers.
+      const suppliers = rows.filter((r) => r.values.accountType === "supplier");
+      rows = rows.filter((r) => r.values.accountType !== "supplier");
       // Within 5 fils of zero is the report's rounding: neither owed nor a credit (the same rule as the Finance page).
       const owing = rows.filter((r) => fils(r.values.balance) > 5);
       const credit = rows.filter((r) => fils(r.values.balance) < -5);
@@ -120,7 +123,8 @@ export function reconcile(kind: ImportKind, rows: RowRef[], snapshotDate: string
       lines.push({ label: "Customers listed", value: count(rows.length) });
       lines.push({ label: "Owed to us (debit balances)", value: `${count(owing.length)} customers, ${jod(sum(owing, "balance"))}` });
       lines.push({ label: "We owe them (credit balances)", value: `${count(credit.length)} customers, ${jod(sum(credit, "balance"))}` });
-      lines.push({ label: "Net of all balances", value: jod(sum(rows, "balance")) });
+      lines.push({ label: "Net of all customer balances", value: jod(sum(rows, "balance")) });
+      if (suppliers.length > 0) lines.push({ label: "Supplier accounts (kept apart)", value: `${count(suppliers.length)} accounts, ${jod(sum(suppliers, "balance"))}` });
       // Opening balance + debits - credits should give the closing balance. A few fils is the report's own rounding.
       const checked = rows.filter((r) => r.values.openingBalance != null && r.values.periodDebit != null && r.values.periodCredit != null);
       if (checked.length > 0) {

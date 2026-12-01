@@ -16,14 +16,21 @@ export async function companyCustomerBalances(companyId: string, topN = 10): Pro
     join customers c on c.company_id = s.company_id and c.id = s.customer_id
     where s.company_id = ${companyId} and s.snapshot_date = ${asOf}
   `);
+  // The supplier accounts of the same statement date.
+  const s = await db.execute(sql`
+    select account_code as customer_code, account_name as customer_name, balance::text as balance,
+      opening_balance::text as opening_balance, period_debit::text as period_debit, period_credit::text as period_credit
+    from supplier_balance_snapshots
+    where company_id = ${companyId} and snapshot_date = ${asOf}
+  `);
   const num = (v: string | null) => (v === null ? null : Number(v));
-  const rows: CustomerBalanceRow[] = (r.rows as Record<string, string | null>[]).map((x) => ({
+  const toRow = (x: Record<string, string | null>): CustomerBalanceRow => ({
     customerCode: String(x.customer_code),
     customerName: String(x.customer_name),
     balance: Number(x.balance),
     openingBalance: num(x.opening_balance),
     periodDebit: num(x.period_debit),
     periodCredit: num(x.period_credit),
-  }));
-  return buildCustomerBalances(rows, asOf, topN);
+  });
+  return buildCustomerBalances((r.rows as Record<string, string | null>[]).map(toRow), asOf, topN, (s.rows as Record<string, string | null>[]).map(toRow));
 }

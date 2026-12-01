@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildCustomerBalances } from "@/core/customer-balances";
-import { customerBalancesHtml, DEMO_CREDIT_ACCOUNT, demoCustomerBalances } from "@/demo/customer-balances-screen";
+import { customerBalancesHtml, DEMO_CREDIT_ACCOUNT, DEMO_SUPPLIER_ACCOUNT, demoCustomerBalances } from "@/demo/customer-balances-screen";
 import { invoices } from "@/demo/dataset";
 
 describe("customer balances: demo mirrors the app", () => {
@@ -11,6 +11,10 @@ describe("customer balances: demo mirrors the app", () => {
     expect(b.credit).toEqual({ total: -4250, customers: 1 });
     expect(b.credits.map((c) => c.customerName)).toEqual([DEMO_CREDIT_ACCOUNT]);
     expect(b.notAddingUp).toBe(0);
+    // The supplier account is shown apart and never counted with customers.
+    expect(b.suppliers).toMatchObject({ total: 18500, accounts: 1 });
+    expect(b.suppliers.list.map((s) => s.customerName)).toEqual([DEMO_SUPPLIER_ACCOUNT]);
+    expect(customerBalancesHtml()).toContain("Supplier accounts (not customers)");
   });
 
   it("the panel uses the page's own accounts, so another profile never shows these names", () => {
