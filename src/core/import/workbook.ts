@@ -28,6 +28,8 @@ export type SheetRead = {
   csv: string;
   /** Why the sheet is not offered for import: instructions, examples, or nothing in it. */
   skipped: string | null;
+  /** What the reader left out or changed on its own, said to the person before anything is saved. */
+  note?: string | null;
 };
 
 /** Tabs that explain or demonstrate; the template says "do NOT upload this tab". */
@@ -60,6 +62,7 @@ export function readSheetGrid(grid: SheetGrid, allowed?: readonly ImportKind[]):
   const alpha = readAlphaBalanceStatement(grid);
   if (alpha?.kind === "problem") return { ...base, skipped: alpha.reason };
   const data = alpha?.kind === "grid" ? alpha.grid.data : grid.data;
+  const readNote = alpha?.kind === "grid" ? alpha.note : null;
   const filled = data.filter((r) => !isBlank(r));
   if (filled.length === 0) return { ...base, skipped: "The tab is empty." };
 
@@ -102,6 +105,7 @@ export function readSheetGrid(grid: SheetGrid, allowed?: readonly ImportKind[]):
     rows: Math.max(0, body.length - 1),
     csv: body.map(line).join("\n"),
     skipped: body.length < 2 ? "Only a heading row, no data rows." : null,
+    note: readNote,
   };
 }
 

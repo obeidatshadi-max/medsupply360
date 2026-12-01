@@ -33,6 +33,8 @@ type Item = {
   snapshotDate: string;
   /** Why this item is not uploaded (guide tab, empty tab). */
   skipped: string | null;
+  /** What the reader left out on its own (e.g. non-customer accounts on a balance statement). */
+  readNote: string | null;
   /** What goes to the server: the original file with any chosen column names applied. */
   file: File;
   /** The file as it was read, before column naming. */
@@ -161,6 +163,7 @@ export function SmartUpload({ allowed, noun, companyId, initialChoices = {} }: {
             headerRow: s.headerRow,
             snapshotDate: "",
             skipped: s.skipped,
+            readNote: s.note ?? null,
             file: csvFile,
             original: csvFile,
             mapping: {},
@@ -366,7 +369,7 @@ function note(i: Item): string {
       : `The app does not know the type${rows}: choose it`;
   }
   const how = i.how === "recognised" ? "Type found from the column headings" : i.how === "guessed" ? "Closest type from the column headings: check it, and choose the missing column below" : "Type chosen by you";
-  return `${how}${rows}${head}`;
+  return `${how}${rows}${head}${i.readNote ? `. ${i.readNote}` : ""}`;
 }
 
 /**
