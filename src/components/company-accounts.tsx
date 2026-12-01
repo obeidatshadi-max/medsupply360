@@ -26,6 +26,7 @@ export function CompanyAccounts({ report: r, view, canImport = false, ownerLinks
     </form>
     <div>
       <PeriodTag from={r.from} to={to} label="Net sales and gross profit" />
+      {r.yearToDate ? null : <p className="mt-1 text-sm text-muted">Only the sales loaded for these dates are counted, not the whole year.</p>}
       <p className="mt-1 text-sm text-muted">Sales are after returns. Unpaid and overdue are as of {r.snapshotDate ? dayText(r.snapshotDate) : "no unpaid-invoice snapshot"}.</p>
     </div>
     <p className="text-sm text-muted">Values reflect imported records; complete exports still need reconciliation. Unclassified accounts appear only in All accounts.</p>

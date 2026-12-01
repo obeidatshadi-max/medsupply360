@@ -1,4 +1,5 @@
 import "server-only";
+import { invoiceWindow } from "@/lib/data-window";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isIsoDate, roundJod } from "@/core/calc";
@@ -39,7 +40,9 @@ export interface CompanyAccount {
  */
 export async function companyAccounts(companyId: string, today: string, view: CompanyAccountView = "all", search = "", salesTo = today, line: Line | null = null) {
   if (!isIsoDate(today) || !isIsoDate(salesTo)) throw new RangeError("Invalid accounts date");
-  const from = `${salesTo.slice(0, 4)}-01-01`;
+  // Starts at the first loaded invoice when the files start after 1 January (see core/data-window).
+  const w = await invoiceWindow(companyId, salesTo);
+  const from = w.from;
   const result = await getDb().execute(sql`
     with context as (
       select
@@ -107,7 +110,7 @@ export async function companyAccounts(companyId: string, today: string, view: Co
   const totalSales = sum("sales");
   const grossProfit = costed.length > 0 ? roundJod(costed.reduce((total, r) => total + (r.grossProfit ?? 0), 0)) : null;
   const costCoverage = totalSales !== null && totalSales > 0 && grossProfit !== null ? Math.min(1, matched.reduce((total, r) => total + r.costedSales, 0) / totalSales) : null;
-  return { from, to: salesTo, snapshotDate, hasSales, search: search.trim().slice(0, 200), totalAccounts: accounts.length,
+  return { from, yearToDate: w.yearToDate, to: salesTo, snapshotDate, hasSales, search: search.trim().slice(0, 200), totalAccounts: accounts.length,
     matchedCount: matched.length, rows: matched.slice(0, 200),
     summary: { sales: totalSales, grossProfit, costCoverage, outstanding: sum("outstanding"), overdue: sum("overdue") } };
 }

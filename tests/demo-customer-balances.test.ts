@@ -15,6 +15,9 @@ describe("customer balances: demo mirrors the app", () => {
     expect(b.suppliers).toMatchObject({ total: 18500, accounts: 1 });
     expect(b.suppliers.list.map((s) => s.customerName)).toEqual([DEMO_SUPPLIER_ACCOUNT]);
     expect(customerBalancesHtml()).toContain("Supplier accounts (not customers)");
+    // As in the app: the sales file and the statement are shown side by side with their own dates.
+    expect(customerBalancesHtml()).toContain("Two files, two periods");
+    expect(customerBalancesHtml()).toContain("Invoices dated 1 Jan – 30 Sep");
   });
 
   it("the panel uses the page's own accounts, so another profile never shows these names", () => {
