@@ -7,7 +7,7 @@
  * as a plain table with one heading row, so the usual checks and the importer read it like any other file:
  *
  *   Snapshot Date, Customer Code, Customer Name, Opening Balance, Period Debit, Period Credit, Closing Debit,
- *   Closing Credit, Balance
+ *   Closing Credit, Balance, Account Type, Period From
  *
  * Credit amounts in this report are printed negative. Balance = closing debit + closing credit, so a customer who
  * owes us has a positive balance and one we owe has a negative one. The report's own grand total is used as a check:
@@ -42,6 +42,8 @@ export const BALANCE_HEADINGS = [
   "Closing Credit",
   "Balance",
   "Account Type",
+  // The first day the movement columns cover (the report's "from date"), often 1 January: the statement is a year to date.
+  "Period From",
 ] as const;
 
 export type AlphaBalances = { kind: "grid"; grid: SheetGrid; note: string | null } | { kind: "problem"; reason: string };
@@ -128,6 +130,7 @@ export function readAlphaBalanceStatement({ sheet, data }: SheetGrid): AlphaBala
   const periodRow = data.slice(0, groupIndex).find((row) => row.some((c) => textOf(c).includes("من تاريخ")));
   const periodDates = (periodRow ?? []).map(isoDay).filter((d): d is string => d !== null).sort();
   const asOf = periodDates[periodDates.length - 1] ?? null;
+  const periodFrom = periodDates.length > 1 ? periodDates[0]! : "";
   if (asOf === null) return problem("the report's period (from date ... to) was not found above the headings.");
 
   const at = (row: Cell[], col: number) => fils(row[col]) ?? 0;
@@ -173,7 +176,7 @@ export function readAlphaBalanceStatement({ sheet, data }: SheetGrid): AlphaBala
   const lines = out.slice(1);
   const others = lines.filter((r) => !CUSTOMER_ACCOUNT.test(String(r[1])));
   const split = others.length > 0 && (lines.length - others.length) * 2 >= lines.length;
-  const typed = lines.map((r) => [...r, split && others.includes(r) ? "Supplier" : "Customer"]);
+  const typed = lines.map((r) => [...r, split && others.includes(r) ? "Supplier" : "Customer", periodFrom]);
   if (!split) return { kind: "grid", grid: { sheet, data: [out[0]!, ...typed] }, note: null };
   const listed = others.slice(0, 3).map((r) => `${String(r[1])} ${String(r[2])}`).join(", ");
   const note = `${others.length} account${others.length === 1 ? "" : "s"} not starting with 1 kept apart as supplier balance${others.length === 1 ? "" : "s"}, not customers (${listed}${others.length > 3 ? ", ..." : ""})`;

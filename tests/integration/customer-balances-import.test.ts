@@ -77,7 +77,7 @@ describe("customer balances import", () => {
 
   it("the Finance reader keeps customers who owe us and credit balances apart, and ignores a rounding remainder", async () => {
     const r = await companyCustomerBalances(a);
-    expect(r).toMatchObject({ asOf: "2026-10-31", customers: 3, owed: { total: 1500, customers: 1 }, credit: { total: -600, customers: 1 }, notAddingUp: 0 });
+    expect(r).toMatchObject({ asOf: "2026-10-31", customers: 3, owed: { total: 1500, customers: 1 }, credit: { total: -600, customers: 1 }, notAddingUp: 0, periodFrom: "2026-01-01" });
     expect(r!.topOwed.map((c) => c.customerName)).toEqual(["مستشفى تجريبي"]);
     expect(r!.credits.map((c) => c.customerCode)).toEqual(["11200000003"]);
     expect(r!.suppliers).toMatchObject({ total: 6000, accounts: 1 });

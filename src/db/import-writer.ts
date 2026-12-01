@@ -697,6 +697,7 @@ async function write(tx: Tx, companyId: string, batchId: string, userId: string 
               openingBalance: amountOrNull(r.values.openingBalance),
               periodDebit: amountOrNull(r.values.periodDebit),
               periodCredit: amountOrNull(r.values.periodCredit),
+              periodFrom: strOrNull(r.values.periodFrom),
               importBatchId: batchId,
             })),
           )
@@ -714,6 +715,7 @@ async function write(tx: Tx, companyId: string, batchId: string, userId: string 
               openingBalance: amountOrNull(r.values.openingBalance),
               periodDebit: amountOrNull(r.values.periodDebit),
               periodCredit: amountOrNull(r.values.periodCredit),
+              periodFrom: strOrNull(r.values.periodFrom),
               importBatchId: batchId,
             })),
           )

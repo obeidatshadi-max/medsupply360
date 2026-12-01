@@ -9,12 +9,12 @@ describe("Alpha customer balance statement", () => {
     const out = readAlphaBalanceStatement(alphaBalanceGrid(SAMPLE_LINES));
     expect(out?.kind).toBe("grid");
     const data = out!.kind === "grid" ? out!.grid.data : [];
-    expect(data[0]).toEqual(["Snapshot Date", "Customer Code", "Customer Name", "Opening Balance", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit", "Balance", "Account Type"]);
+    expect(data[0]).toEqual(["Snapshot Date", "Customer Code", "Customer Name", "Opening Balance", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit", "Balance", "Account Type", "Period From"]);
     // The period end, not the print date or the 1899 placeholder; credits stay negative; the group, subtotal, total and footer lines are gone.
     expect(data.slice(1)).toEqual([
-      ["2026-10-31", "11200000001", "مستشفى تجريبي", "1000.000", "5000.000", "4500.000", "1500.000", "0.000", "1500.000", "Customer"],
-      ["2026-10-31", "11200000002", "مركز المثال الطبي", "200.000", "300.000", "500.001", "0.000", "-0.001", "-0.001", "Customer"],
-      ["2026-10-31", "11200000003", "شركة المجموعة التجريبية", "-900.000", "400.000", "100.000", "0.000", "-600.000", "-600.000", "Customer"],
+      ["2026-10-31", "11200000001", "مستشفى تجريبي", "1000.000", "5000.000", "4500.000", "1500.000", "0.000", "1500.000", "Customer", "2026-01-01"],
+      ["2026-10-31", "11200000002", "مركز المثال الطبي", "200.000", "300.000", "500.001", "0.000", "-0.001", "-0.001", "Customer", "2026-01-01"],
+      ["2026-10-31", "11200000003", "شركة المجموعة التجريبية", "-900.000", "400.000", "100.000", "0.000", "-600.000", "-600.000", "Customer", "2026-01-01"],
     ]);
   });
 
@@ -26,6 +26,8 @@ describe("Alpha customer balance statement", () => {
     expect(v.rejected).toEqual([]);
     expect(v.snapshotDate).toBe("2026-10-31");
     expect(v.accepted.map((a) => a.values.balance)).toEqual(["1500.000", "-0.001", "-600.000"]);
+    // The statement is a year to date: its start date is kept, so the screen can say which dates the movement covers.
+    expect(v.accepted.map((a) => a.values.periodFrom)).toEqual(["2026-01-01", "2026-01-01", "2026-01-01"]);
   });
 
   it("keeps an account that is not a customer account (not starting with 1) apart as a supplier, and says so", () => {

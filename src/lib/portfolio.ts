@@ -2,13 +2,13 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { buildPortfolio, type AreaCoverage, type SalesRow } from "@/core/portfolio";
-import { sameDayLastYear, type Line } from "@/core/sales-by-line";
+import type { Line } from "@/core/sales-by-line";
+import { invoiceWindow } from "@/lib/data-window";
 
 /** Year-to-date sales by therapeutic area and customer type against the same dates last year. `today` is the Jordan business date. */
 export async function companyPortfolio(companyId: string, today: string, line: Line | null = null) {
-  const yearStart = `${today.slice(0, 4)}-01-01`;
-  const priorStart = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const priorEnd = sameDayLastYear(today);
+  const w = await invoiceWindow(companyId, today);
+  const { from: yearStart, priorFrom: priorStart, priorTo: priorEnd } = w;
   const db = getDb();
 
   const r = await db.execute(sql`
@@ -44,5 +44,5 @@ export async function companyPortfolio(companyId: string, today: string, line: L
     suppliers: Number(x.suppliers),
   }));
 
-  return { ...buildPortfolio(rows, coverage), from: yearStart, to: today, priorFrom: priorStart, priorTo: priorEnd };
+  return { ...buildPortfolio(rows, coverage), ...w };
 }

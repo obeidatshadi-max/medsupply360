@@ -2,13 +2,12 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { buildCash, type CashSums } from "@/core/cash";
-import { sameDayLastYear } from "@/core/sales-by-line";
+import { receiptWindow } from "@/lib/data-window";
 
 /** Cash collected year to date from imported receipts, against the same dates last year. `today` is the Jordan business date. */
 export async function companyCash(companyId: string, today: string) {
-  const yearStart = `${today.slice(0, 4)}-01-01`;
-  const priorStart = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const priorEnd = sameDayLastYear(today);
+  const w = await receiptWindow(companyId, today);
+  const { from: yearStart, priorFrom: priorStart, priorTo: priorEnd } = w;
   const db = getDb();
   const t = await db.execute(sql`
     select
@@ -34,5 +33,5 @@ export async function companyCash(companyId: string, today: string) {
     unlinkedYtd: Number(row.unlinked),
     byMonth: (m.rows as Record<string, string>[]).map((x) => ({ month: String(x.month), amount: Number(x.amount) })),
   };
-  return { ...buildCash(sums, today), from: yearStart, to: today, priorFrom: priorStart, priorTo: priorEnd };
+  return { ...buildCash(sums, today), ...w };
 }

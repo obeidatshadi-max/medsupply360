@@ -22,7 +22,7 @@ import { CallListSection } from "@/components/call-list";
 import { companyCash } from "@/lib/cash";
 import { companySalesByLine } from "@/lib/sales-by-line";
 import { UNSPLIT } from "@/core/sales-by-line";
-import { addDays, dateRange, daysText, jod, pct, signedPct } from "@/lib/format";
+import { addDays, dateRange, dayText, daysText, jod, pct, signedPct } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Finance & receivables" };
 
@@ -177,8 +177,9 @@ function SalesByLine({ sales }: { sales: Sales }) {
   const unsplit = rows.some((x) => x.line === UNSPLIT);
   return (
     <section aria-label="Sales and margin by line" className="mb-2">
-      <h2 className="text-sm font-semibold">Sales and margin by line, this year so far</h2>
+      <h2 className="text-sm font-semibold">Sales and margin by line, {sales.yearToDate ? "this year so far" : "dates loaded"}</h2>
       <PeriodTag from={sales.from} to={sales.to} against={{ from: sales.priorFrom, to: sales.priorTo }} />
+      {sales.yearToDate ? null : <PartialNote what="sales" from={sales.from} />}
       <p className="mt-1 text-xs text-muted">Sales without tax, after taking off returned goods. From the sales file.</p>
       <div className="mt-2 overflow-x-auto rounded-lg border border-line bg-white">
         <table className="w-full text-left text-sm">
@@ -234,12 +235,13 @@ function CashCollected({ cash }: { cash: Cash }) {
   const largest = Math.max(1, ...cash.months.map((m) => m.amount));
   return (
     <section aria-label="Cash collected" className="mt-6">
-      <h2 className="text-sm font-semibold">Cash collected, year to date</h2>
+      <h2 className="text-sm font-semibold">Cash collected, {cash.yearToDate ? "year to date" : "dates loaded"}</h2>
       <PeriodTag from={cash.from} to={cash.to} against={{ from: cash.priorFrom, to: cash.priorTo }} />
+      {cash.yearToDate ? null : <PartialNote what="receipts" from={cash.from} />}
       <p className="mt-1 text-xs text-muted">From the customer receipts file. Each payment line is counted one time.</p>
       <div className="mt-2 grid grid-cols-2 gap-[10px] md:gap-[14px] min-[1000px]:grid-cols-4">
         {([
-          { label: `Collected ${dateRange(cash.from, cash.to)}`, value: jod(cash.ytd), note: `${signedPct(cash.growth)} vs ${jod(cash.priorYtd)} in ${dateRange(cash.priorFrom, cash.priorTo)}` },
+          { label: `Collected ${dateRange(cash.from, cash.to)}`, value: jod(cash.ytd), note: typeof cash.growth === "number" ? `${signedPct(cash.growth)} vs ${jod(cash.priorYtd)} in ${dateRange(cash.priorFrom, cash.priorTo)}` : `No receipts loaded for ${dateRange(cash.priorFrom, cash.priorTo)} to compare with` },
           { label: "Last 30 days of data", value: jod(cash.last30), note: `${dateRange(addDays(cash.to, -29), cash.to)}` },
           { label: "Not linked to an invoice", term: "Unlinked cash", value: jod(cash.unlinkedYtd), note: "Money received but not matched to an invoice. It is already in the total above" },
         ] as { label: string; term?: Term; value: string; note: string }[]).map((x) => (
@@ -262,5 +264,14 @@ function CashCollected({ cash }: { cash: Cash }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Said when the loaded file starts after 1 January, so the figures are not the whole year. */
+function PartialNote({ what, from }: { what: "sales" | "receipts"; from: string }) {
+  return (
+    <p role="note" className="mt-1.5 rounded-md bg-gold-soft px-3 py-2 text-xs">
+      The {what} loaded start on {dayText(from)}, so these figures are not the whole year. Load the earlier months for a year-to-date view.
+    </p>
   );
 }

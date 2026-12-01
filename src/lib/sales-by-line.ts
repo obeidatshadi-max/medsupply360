@@ -1,13 +1,16 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { buildSalesByLine, sameDayLastYear, type LineSums } from "@/core/sales-by-line";
+import { buildSalesByLine, type LineSums } from "@/core/sales-by-line";
+import { invoiceWindow } from "@/lib/data-window";
 
-/** Year-to-date sales and margin by product line, against the same period last year. `today` is the Jordan business date. */
+/**
+ * Sales and margin by product line this year so far, against the same dates last year. `today` is the window end.
+ * The window starts at the first loaded invoice when the files start after 1 January (see core/data-window).
+ */
 export async function companySalesByLine(companyId: string, today: string) {
-  const yearStart = `${today.slice(0, 4)}-01-01`;
-  const priorStart = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const priorEnd = sameDayLastYear(today);
+  const w = await invoiceWindow(companyId, today);
+  const { from: yearStart, priorFrom: priorStart, priorTo: priorEnd } = w;
   const r = await getDb().execute(sql`
     select p.line::text as line,
       case when i.invoice_date >= ${yearStart}::date then 'current' else 'prior' end as period,
@@ -32,5 +35,5 @@ export async function companySalesByLine(companyId: string, today: string) {
     cost: Number(x.cost),
     linesWithoutCost: Number(x.without_cost),
   }));
-  return { ...buildSalesByLine(sums), from: yearStart, to: today, priorFrom: priorStart, priorTo: priorEnd };
+  return { ...buildSalesByLine(sums), ...w };
 }

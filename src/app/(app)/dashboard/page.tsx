@@ -14,6 +14,7 @@ import { companyReceivables } from "@/lib/receivables";
 import { companySalesByLine } from "@/lib/sales-by-line";
 import { companyStockRisk } from "@/lib/stock-risk";
 import { dateRange, dayText, jod, jodShort, pct, signedPct } from "@/lib/format";
+import { periodWords } from "@/core/data-window";
 import { briefAlerts, briefSignals } from "@/lib/owner-brief";
 import { OwnerBrief, type BriefCard } from "@/components/owner-brief";
 import { TenderDataStrip } from "@/components/tender-data-strip";
@@ -75,19 +76,19 @@ export default async function DashboardPage() {
       title: "Sales",
       status: sig.sales,
       value: d.invoices > 0 ? jodShort(t.sales) : "—",
-      verdict: d.invoices > 0 ? "Net sales so far this year" : "Import the sales file to see this",
+      verdict: d.invoices > 0 ? (sales.yearToDate ? "Net sales so far this year" : "Net sales in the dates loaded") : "Import the sales file to see this",
       href: "/finance",
-      when: { label: "Period", text: `${dateRange(sales.from, sales.to)} · year to date` },
-      terms: ["Net sales", "Year to date"],
+      when: { label: "Period", text: `${dateRange(sales.from, sales.to)} · ${periodWords(sales)}` },
+      terms: sales.yearToDate ? ["Net sales", "Year to date"] : ["Net sales"],
       visual: { kind: "trend", growth: d.invoices > 0 ? t.growth : null, against: dateRange(sales.priorFrom, sales.priorTo) },
     },
     {
       title: "Cash collected",
       status: sig.cash,
       value: cash ? jodShort(cash.ytd) : "—",
-      verdict: cash ? "Money received so far this year" : "Import the receipts file to see this",
+      verdict: cash ? (cash.yearToDate ? "Money received so far this year" : "Money received in the dates loaded") : "Import the receipts file to see this",
       href: "/finance",
-      when: { label: "Period", text: `${dateRange(cash?.from ?? sales.from, cash?.to ?? sales.to)} · year to date` },
+      when: { label: "Period", text: `${dateRange(cash?.from ?? sales.from, cash?.to ?? sales.to)} · ${periodWords(cash ?? sales)}` },
       terms: ["Cash collected"],
       visual: { kind: "trend", growth: cash ? cash.growth : null, against: cash ? dateRange(cash.priorFrom, cash.priorTo) : undefined },
     },
@@ -131,7 +132,7 @@ export default async function DashboardPage() {
     {
       label: `Net sales, ${dateRange(sales.from, sales.to)}`,
       value: d.invoices > 0 ? jod(t.sales) : "—",
-      note: d.invoices > 0 ? `${signedPct(t.growth)} compared with ${dateRange(sales.priorFrom, sales.priorTo)}` : "No sales imported yet",
+      note: d.invoices > 0 ? compared(t.growth, "sales", sales) : "No sales imported yet",
       href: "/finance",
     },
     {
@@ -143,7 +144,7 @@ export default async function DashboardPage() {
     {
       label: cash ? `Cash collected, ${dateRange(cash.from, cash.to)}` : "Cash collected",
       value: cash ? jod(cash.ytd) : "—",
-      note: cash ? `${signedPct(cash.growth)} compared with ${dateRange(cash.priorFrom, cash.priorTo)}` : "No receipts imported yet",
+      note: cash ? compared(cash.growth, "receipts", cash) : "No receipts imported yet",
       href: "/finance",
     },
     {
@@ -252,4 +253,10 @@ export default async function DashboardPage() {
       <Glossary page="overview" />
     </div>
   );
+}
+
+/** The change against the same dates last year, or what is missing for it. */
+function compared(growth: number | string, what: "sales" | "receipts", w: { priorFrom: string; priorTo: string }): string {
+  const dates = dateRange(w.priorFrom, w.priorTo);
+  return typeof growth === "number" ? `${signedPct(growth)} compared with ${dates}` : `No ${what} loaded for ${dates} to compare with`;
 }

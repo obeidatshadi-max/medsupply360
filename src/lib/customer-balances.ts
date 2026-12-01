@@ -23,6 +23,14 @@ export async function companyCustomerBalances(companyId: string, topN = 10): Pro
     from supplier_balance_snapshots
     where company_id = ${companyId} and snapshot_date = ${asOf}
   `);
+  // One statement per date, so one start date; the earliest if two uploads for the same date ever disagreed.
+  const p = await db.execute(sql`
+    select least(
+      (select min(period_from) from customer_balance_snapshots where company_id = ${companyId} and snapshot_date = ${asOf}),
+      (select min(period_from) from supplier_balance_snapshots where company_id = ${companyId} and snapshot_date = ${asOf})
+    )::text as d
+  `);
+  const periodFrom = (p.rows[0] as { d: string | null } | undefined)?.d ?? null;
   const num = (v: string | null) => (v === null ? null : Number(v));
   const toRow = (x: Record<string, string | null>): CustomerBalanceRow => ({
     customerCode: String(x.customer_code),
@@ -32,5 +40,5 @@ export async function companyCustomerBalances(companyId: string, topN = 10): Pro
     periodDebit: num(x.period_debit),
     periodCredit: num(x.period_credit),
   });
-  return buildCustomerBalances((r.rows as Record<string, string | null>[]).map(toRow), asOf, topN, (s.rows as Record<string, string | null>[]).map(toRow));
+  return buildCustomerBalances((r.rows as Record<string, string | null>[]).map(toRow), asOf, topN, (s.rows as Record<string, string | null>[]).map(toRow), periodFrom);
 }
