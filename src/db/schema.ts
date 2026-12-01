@@ -406,6 +406,33 @@ export const customerBalanceSnapshots = pgTable(
   ],
 );
 
+/**
+ * What the company owes its suppliers on a snapshot date: the supplier accounts (Alpha accounts starting with 2) of the
+ * same balance statement. Suppliers are not customers, so they are kept by their account number and name only. A new
+ * statement for the same date replaces that date's rows. Balance is negative when we owe the supplier.
+ */
+export const supplierBalanceSnapshots = pgTable(
+  "supplier_balance_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id),
+    snapshotDate: date("snapshot_date").notNull(),
+    accountCode: varchar("account_code", { length: 80 }).notNull(),
+    accountName: varchar("account_name", { length: 300 }).notNull(),
+    balance: numeric("balance", { precision: 14, scale: 3 }).notNull(),
+    openingBalance: numeric("opening_balance", { precision: 14, scale: 3 }),
+    periodDebit: numeric("period_debit", { precision: 14, scale: 3 }),
+    periodCredit: numeric("period_credit", { precision: 14, scale: 3 }),
+    importBatchId: uuid("import_batch_id"),
+  },
+  (t) => [
+    uniqueIndex("supplier_balance_snapshots_uniq").on(t.companyId, t.snapshotDate, t.accountCode),
+    foreignKey({ columns: [t.companyId, t.importBatchId], foreignColumns: [importBatches.companyId, importBatches.id] }),
+  ],
+);
+
 /** E06 stock by batch as of a snapshot date. owned = false for stock held but not owned by Sadaf (excluded from values). */
 export const stockSnapshots = pgTable(
   "stock_snapshots",

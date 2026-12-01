@@ -410,7 +410,7 @@ export const SPECS: Record<ImportKind, FileSpec> = {
     // What each customer owes on one date, one line per customer: Alpha's "كشف حساب اجمالي للعملاء". It has no
     // invoices, so it shows how much is owed, not how late.
     snapshot: true,
-    key: (v) => k(v.customerCode ?? `name:${String(v.customerName ?? "").toLowerCase()}`),
+    key: (v) => k(v.accountType, v.customerCode ?? `name:${String(v.customerName ?? "").toLowerCase()}`),
     notFuture: ["snapshotDate"],
     // A file with invoice numbers is the unpaid invoices list, which says more.
     notWith: ["invoice no", "invoice number", "invoice id", "invoice", "رقم الفاتورة"],
@@ -424,6 +424,8 @@ export const SPECS: Record<ImportKind, FileSpec> = {
       f("closingDebit", ["closing debit", "debit balance", "رصيد مدين"], false, money),
       f("closingCredit", ["closing credit", "credit balance", "رصيد دائن"], false, money),
       f("balance", ["balance", "closing balance", "ending balance", "balance due", "amount due", "الرصيد", "رصيد نهاية الفترة", "الرصيد النهائي"], true, money),
+      // A statement over every account also lists suppliers (Alpha accounts starting with 2): kept apart, never a customer.
+      f("accountType", ["account type", "نوع الحساب"], false, oneOf("account type", { customer: ["customers", "client", "عميل"], supplier: ["suppliers", "vendor", "payable", "مورد"] }, "reject"), "customer"),
     ],
     check: (v) => (v.customerCode == null && v.customerName == null ? "the row has no customer code and no customer name" : null),
   },

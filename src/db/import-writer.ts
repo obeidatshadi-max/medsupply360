@@ -21,6 +21,7 @@ import * as schema from "./schema";
 import {
   customerBalanceSnapshots,
   customers,
+  supplierBalanceSnapshots,
   importBatches,
   installedUnits,
   invoices,
@@ -306,6 +307,16 @@ async function resolve(tx: Tx, companyId: string, kind: ImportKind, input: RowRe
     if (kind === "customer_balances") {
       const byCode = strOrNull(v.customerCode);
       const name = strOrNull(v.customerName);
+      // A supplier account on the same statement is kept by its account number; it is never matched to a customer.
+      if (v.accountType === "supplier") {
+        if (byCode === null) rejected.push({ row: r.row, reason: "a supplier line needs its account number" });
+        else if (balanceSeen.has(`supplier:${byCode}`)) rejected.push({ row: r.row, reason: `supplier account ${byCode} appears on two lines of this file` });
+        else {
+          balanceSeen.add(`supplier:${byCode}`);
+          rows.push(r);
+        }
+        continue;
+      }
       const once = (resolved: string) => {
         if (!balanceSeen.has(resolved)) return balanceSeen.add(resolved), true;
         rejected.push({ row: r.row, reason: `customer ${resolved} appears on two lines of this file (matched by code or by name)` });
@@ -667,10 +678,31 @@ async function write(tx: Tx, companyId: string, batchId: string, userId: string 
           .then(() => undefined),
       );
       for (const [code, id] of await idsByCode(tx, customers, companyId, added.map(([code]) => code))) res.customerIds.set(code, id);
-      // A new statement for a date replaces that date's balances; other dates are left alone.
+      // A new statement for a date replaces that date's balances, customers and suppliers; other dates are left alone.
       await tx.delete(customerBalanceSnapshots).where(and(eq(customerBalanceSnapshots.companyId, companyId), eq(customerBalanceSnapshots.snapshotDate, snapshotDate!)));
+      await tx.delete(supplierBalanceSnapshots).where(and(eq(supplierBalanceSnapshots.companyId, companyId), eq(supplierBalanceSnapshots.snapshotDate, snapshotDate!)));
       const amountOrNull = (v: unknown) => (v == null ? null : str(v));
-      await inChunks(rows, (chunk) =>
+      const supplierRows = rows.filter((r) => r.values.accountType === "supplier");
+      const customerRows = rows.filter((r) => r.values.accountType !== "supplier");
+      await inChunks(supplierRows, (chunk) =>
+        tx
+          .insert(supplierBalanceSnapshots)
+          .values(
+            chunk.map((r) => ({
+              companyId,
+              snapshotDate: snapshotDate!,
+              accountCode: str(r.values.customerCode),
+              accountName: (strOrNull(r.values.customerName) ?? str(r.values.customerCode)).slice(0, 300),
+              balance: str(r.values.balance),
+              openingBalance: amountOrNull(r.values.openingBalance),
+              periodDebit: amountOrNull(r.values.periodDebit),
+              periodCredit: amountOrNull(r.values.periodCredit),
+              importBatchId: batchId,
+            })),
+          )
+          .then(() => undefined),
+      );
+      await inChunks(customerRows, (chunk) =>
         tx
           .insert(customerBalanceSnapshots)
           .values(
@@ -1014,6 +1046,10 @@ async function write(tx: Tx, companyId: string, batchId: string, userId: string 
 const snapshotTable = (kind: ImportKind) => (kind === "open_invoices" ? openInvoiceSnapshots : kind === "customer_balances" ? customerBalanceSnapshots : stockSnapshots);
 
 async function snapshotStillInUse(tx: Tx, kind: ImportKind, batchId: string): Promise<boolean> {
+  if (kind === "customer_balances") {
+    const [s] = await tx.select({ n: sql<number>`count(*)::int` }).from(supplierBalanceSnapshots).where(eq(supplierBalanceSnapshots.importBatchId, batchId));
+    if ((s?.n ?? 0) > 0) return true;
+  }
   const table = snapshotTable(kind);
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(table).where(eq(table.importBatchId, batchId));
   return (row?.n ?? 0) > 0;

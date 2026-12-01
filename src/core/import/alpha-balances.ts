@@ -41,9 +41,18 @@ export const BALANCE_HEADINGS = [
   "Closing Debit",
   "Closing Credit",
   "Balance",
+  "Account Type",
 ] as const;
 
-export type AlphaBalances = { kind: "grid"; grid: SheetGrid } | { kind: "problem"; reason: string };
+export type AlphaBalances = { kind: "grid"; grid: SheetGrid; note: string | null } | { kind: "problem"; reason: string };
+
+/**
+ * In Alpha's chart of accounts customer accounts start with 1 (receivables, e.g. 1121...). A statement run over every
+ * account also lists others, such as a supplier account starting with 2 (payables): that is money owed to a supplier,
+ * not a customer's credit. Those lines are kept apart as supplier balances, and the upload says which. Only when most
+ * lines start with 1, so a company that numbers its customers differently keeps every line as a customer.
+ */
+const CUSTOMER_ACCOUNT = /^1/;
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 const textOf = (c: Cell): string => (c === null || c === undefined ? "" : c instanceof Date ? "" : squash(String(c)));
@@ -161,5 +170,12 @@ export function readAlphaBalanceStatement({ sheet, data }: SheetGrid): AlphaBala
       `its customer lines add up to ${amount(sum.closingDebit)} debit and ${amount(sum.closingCredit)} credit, while the report's own total is ${amount(reportTotal.closingDebit)} and ${amount(reportTotal.closingCredit)}. Export the report again from Alpha.`,
     );
   }
-  return { kind: "grid", grid: { sheet, data: out } };
+  const lines = out.slice(1);
+  const others = lines.filter((r) => !CUSTOMER_ACCOUNT.test(String(r[1])));
+  const split = others.length > 0 && (lines.length - others.length) * 2 >= lines.length;
+  const typed = lines.map((r) => [...r, split && others.includes(r) ? "Supplier" : "Customer"]);
+  if (!split) return { kind: "grid", grid: { sheet, data: [out[0]!, ...typed] }, note: null };
+  const listed = others.slice(0, 3).map((r) => `${String(r[1])} ${String(r[2])}`).join(", ");
+  const note = `${others.length} account${others.length === 1 ? "" : "s"} not starting with 1 kept apart as supplier balance${others.length === 1 ? "" : "s"}, not customers (${listed}${others.length > 3 ? ", ..." : ""})`;
+  return { kind: "grid", grid: { sheet, data: [out[0]!, ...typed] }, note };
 }

@@ -45,11 +45,15 @@ export function alphaBalanceGrid(lines: StatementLine[], opts: { from?: string; 
 }
 
 /**
- * Three made-up customers: one owes us, one is settled with a rounding remainder, one we owe (a credit). The third is
- * named with "المجموعة", which contains the subtotal word "مجموع" and must still be read as a customer.
+ * Three made-up customers: one owes us, one is settled with a rounding remainder, one we owe (a credit, e.g. an advance
+ * payment). The third is named with "المجموعة", which contains the subtotal word "مجموع" and must still be read as a
+ * customer.
  */
 export const SAMPLE_LINES: StatementLine[] = [
   { code: "11200000001", name: "مستشفى تجريبي", openDr: 1000, perDr: 5000, perCr: 4500, endDr: 1500 },
   { code: "11200000002", name: "مركز المثال الطبي", openDr: 200, perDr: 300, perCr: 500.001, endCr: -0.001 },
-  { code: "21200000003", name: "شركة المجموعة التجريبية", openCr: -900, perDr: 400, perCr: 100, endCr: -600 },
+  { code: "11200000003", name: "شركة المجموعة التجريبية", openCr: -900, perDr: 400, perCr: 100, endCr: -600 },
 ];
+
+/** A supplier account (2...) that a statement run over every account also prints: not a customer. */
+export const SUPPLIER_LINE: StatementLine = { code: "21200000009", name: "مورد تجريبي", openCr: -5000, perDr: 1000, perCr: 2000, endCr: -6000 };
