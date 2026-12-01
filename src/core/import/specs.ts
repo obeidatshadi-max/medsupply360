@@ -17,6 +17,7 @@ export type ImportKind =
   | "invoice_totals"
   | "receipts"
   | "open_invoices"
+  | "customer_balances"
   | "stock_snapshot"
   | "stock_transactions"
   | "installed_units"
@@ -401,6 +402,30 @@ export const SPECS: Record<ImportKind, FileSpec> = {
       accountOwner,
     ],
     check: (v) => (v.dueDate != null && String(v.dueDate) < String(v.invoiceDate) ? "due date is before the invoice date" : null),
+  },
+
+  customer_balances: {
+    kind: "customer_balances",
+    title: "Customer balances (balance statement)",
+    // What each customer owes on one date, one line per customer: Alpha's "كشف حساب اجمالي للعملاء". It has no
+    // invoices, so it shows how much is owed, not how late.
+    snapshot: true,
+    key: (v) => k(v.customerCode ?? `name:${String(v.customerName ?? "").toLowerCase()}`),
+    notFuture: ["snapshotDate"],
+    // A file with invoice numbers is the unpaid invoices list, which says more.
+    notWith: ["invoice no", "invoice number", "invoice id", "invoice", "رقم الفاتورة"],
+    fields: [
+      snapshotDate,
+      f("customerCode", ["customer code", "customer id", "customer no", "cust code", "account no", "account number", "رقم العميل", "رقم الحساب", "الحساب"], false, code(80)),
+      f("customerName", ["customer name", "customer", "client name", "client", "account name", "اسم العميل", "العميل", "اسم الحساب"], false, text(300)),
+      f("openingBalance", ["opening balance", "balance brought forward", "رصيد البداية", "الرصيد الافتتاحي"], false, money),
+      f("periodDebit", ["period debit", "debit movement", "حركة مدينة"], false, money),
+      f("periodCredit", ["period credit", "credit movement", "حركة دائنة"], false, money),
+      f("closingDebit", ["closing debit", "debit balance", "رصيد مدين"], false, money),
+      f("closingCredit", ["closing credit", "credit balance", "رصيد دائن"], false, money),
+      f("balance", ["balance", "closing balance", "ending balance", "balance due", "amount due", "الرصيد", "رصيد نهاية الفترة", "الرصيد النهائي"], true, money),
+    ],
+    check: (v) => (v.customerCode == null && v.customerName == null ? "the row has no customer code and no customer name" : null),
   },
 
   stock_snapshot: {

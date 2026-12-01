@@ -45,6 +45,7 @@ export function currentAppTemplate(kind: ImportKind) {
     invoice_totals: { invoiceNo: "DEMO-I2", invoiceDate: "2026-09-02", customerName: "Demo private hospital", netSales: "250", tax: "40", invoiceTotal: "290", docType: "invoice" },
     receipts: { receiptNo: "DEMO-R1", allocationRowId: "1", receiptDate: "2026-09-15", customerCode: "DEMO-C1", invoiceNo: "DEMO-I1", allocatedAmount: "40", receiptTotal: "40" },
     open_invoices: { snapshotDate: DEMO_AS_OF, invoiceNo: "DEMO-I1", customerCode: "DEMO-C1", invoiceDate: "2026-09-01", dueDate: "2026-10-01", remainingAmount: "60" },
+    customer_balances: { snapshotDate: DEMO_AS_OF, customerCode: "DEMO-C1", customerName: "Demo private hospital", openingBalance: "40", periodDebit: "100", periodCredit: "80", closingDebit: "60", closingCredit: "0", balance: "60" },
     stock_snapshot: { snapshotDate: DEMO_AS_OF, productCode: "DEMO-P1", warehouse: "Demo main", batch: "DEMO-B1", quantity: "10", unitCost: "6", expiryDate: "2027-10-01", owned: "Owned" },
     stock_transactions: { transactionId: "DEMO-T1", txDate: "2026-09-01", productCode: "DEMO-P1", warehouse: "Demo main", batch: "DEMO-B1", txType: "customer_issue", quantity: "-10" },
     installed_units: { code: "DEMO-U1", customerCode: "DEMO-C1", name: "Example installed equipment", installedOn: "2025-01-01", warrantyEnd: "2027-01-01", service: "Active" },

@@ -13,7 +13,7 @@ export function ruledOut(kind: ImportKind, header: string[]): boolean {
 }
 
 /** Master data first: sales, receipts and stock rows point at product and customer codes that must already exist. */
-export const IMPORT_ORDER: ImportKind[] = ["products", "customers", "sales", "invoice_totals", "receipts", "open_invoices", "stock_snapshot", "stock_transactions", "installed_units", "sales_people", "tenders", "tender_results"];
+export const IMPORT_ORDER: ImportKind[] = ["products", "customers", "sales", "invoice_totals", "receipts", "open_invoices", "customer_balances", "stock_snapshot", "stock_transactions", "installed_units", "sales_people", "tenders", "tender_results"];
 
 export type Detection =
   | { kind: ImportKind; certain: true }

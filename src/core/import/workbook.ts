@@ -6,6 +6,7 @@
  * Nothing here decides what is saved. The person sees what was understood (sheet, type, rows) and confirms it.
  */
 import { detectDelimiter, parseCsv, type Delimiter } from "./csv";
+import { isAlphaBalanceStatement, readAlphaBalanceStatement } from "./alpha-balances";
 import { detectKind } from "./detect";
 import { smartKind } from "./smart-columns";
 import { SPECS, type ImportKind } from "./specs";
@@ -51,9 +52,14 @@ const quote = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, 
 const line = (row: Cell[]) => row.map((c) => quote(cellText(c))).join(",");
 const isBlank = (row: Cell[]) => row.every((c) => cellText(c) === "");
 
-export function readSheetGrid({ sheet, data }: SheetGrid, allowed?: readonly ImportKind[]): SheetRead {
+export function readSheetGrid(grid: SheetGrid, allowed?: readonly ImportKind[]): SheetRead {
+  const { sheet } = grid;
   const base = { sheet, kind: null, candidates: [], headerRow: 1, rows: 0, csv: "" } satisfies Omit<SheetRead, "skipped">;
   if (GUIDE_TAB.test(sheet.trim())) return { ...base, skipped: "This tab explains or shows examples; it is not data." };
+  // Alpha's customer balance statement is printed with headings that do not sit over their values: rebuilt first.
+  const alpha = readAlphaBalanceStatement(grid);
+  if (alpha?.kind === "problem") return { ...base, skipped: alpha.reason };
+  const data = alpha?.kind === "grid" ? alpha.grid.data : grid.data;
   const filled = data.filter((r) => !isBlank(r));
   if (filled.length === 0) return { ...base, skipped: "The tab is empty." };
 
@@ -120,7 +126,7 @@ export function readCsvText(text: string, allowed?: readonly ImportKind[]): Shee
     }
     const read = readSheetGrid({ sheet: "", data: records }, allowed);
     if (read.kind !== null) return read.headerRow === 1 ? { ...read, csv: text } : read;
-    if (read.candidates.length === 0 && read.skipped === null && labelsOnEveryLine(records)) return { ...read, csv: text, skipped: PRINTED_LAYOUT };
+    if (read.candidates.length === 0 && (read.skipped === null || isAlphaBalanceStatement(records)) && labelsOnEveryLine(records)) return { ...read, csv: text, skipped: PRINTED_LAYOUT };
     fallback ??= read;
   }
   return fallback ?? { sheet: "", kind: null, candidates: [], headerRow: 1, rows: 0, csv: text, skipped: null };
