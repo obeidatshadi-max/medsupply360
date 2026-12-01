@@ -54,7 +54,7 @@ export default async function PortfolioPage() {
         title="Portfolio growth"
         sub="Where demand is growing, by therapeutic area and customer type. Sales without tax, after taking off returns. This is a hint to look closer, not a forecast."
       />
-      <PeriodTag from={p.from} to={p.to} label="This year" against={{ from: p.priorFrom, to: p.priorTo }} />
+      <PeriodTag from={p.from} to={p.to} label={p.yearToDate ? "This year" : "Dates loaded"} against={{ from: p.priorFrom, to: p.priorTo }} />
       {p.unclassifiedShare > 0.2 ? (
         <p className="mb-4 rounded-lg border border-line bg-white p-3 text-xs text-muted" role="note">
           {pct(p.unclassifiedShare)} of this year&rsquo;s sales are on products with no therapeutic area, so the picture below is not complete. Add an area to each product in the product list (column &ldquo;therapeutic area&rdquo;) and import the list again.

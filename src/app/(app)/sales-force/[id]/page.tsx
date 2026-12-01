@@ -12,6 +12,8 @@ import { getDb } from "@/db/client";
 import { requireUser } from "@/lib/auth/current-user";
 import { businessToday } from "@/lib/business-date";
 import { companyDataSummary } from "@/lib/company-data-summary";
+import { invoiceWindow } from "@/lib/data-window";
+import { periodWords } from "@/core/data-window";
 import { dateRange, dayText, jod, pct } from "@/lib/format";
 import { assignAccountAction, removeVisitAction, setSalesPersonActiveAction } from "@/server/actions/sales-force";
 import { countVisits, firstInvoiceDatesOfAccounts, getSalesPerson, listPersonAccounts, listVisits, listPersonProducts, listPersonTenders, listSupplierNames, listUnassignedAccounts, salesByPerson, salesByPersonProducts } from "@/server/services/sales-force";
@@ -34,7 +36,8 @@ export default async function SalesPersonPage({ params, searchParams }: { params
 
   const d = await companyDataSummary(user.companyId);
   const to = windowEnd(businessToday(), d.latestInvoice);
-  const from = `${to.slice(0, 4)}-01-01`;
+  const w = await invoiceWindow(user.companyId, to);
+  const from = w.from;
   const manage = canManageSalesForce(user.role);
   const today = businessToday();
   const weekFrom = weekStart(today);
@@ -52,7 +55,7 @@ export default async function SalesPersonPage({ params, searchParams }: { params
   ]);
   const ytd = sales.get(person.id) ?? 0;
   const productYtd = productSales.get(person.id) ?? 0;
-  const tp = targetProgress(ytd, person.monthlySalesTarget, to);
+  const tp = targetProgress(ytd, person.monthlySalesTarget, to, from);
   const month = monthOf(to);
   const newAccounts = newAccountsInMonth(firstOrders, month);
   const newProgress = activityProgress(newAccounts, person.newAccountsTarget);
@@ -82,7 +85,7 @@ export default async function SalesPersonPage({ params, searchParams }: { params
       </p>
 
       <section aria-label="Figures" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {stat("Sales on their accounts", accounts.length === 0 ? "—" : jod(ytd), `${dateRange(from, to)}, year to date. Follows who holds each account today, earlier sales included.`)}
+        {stat("Sales on their accounts", accounts.length === 0 ? "—" : jod(ytd), `${dateRange(from, to)}, ${periodWords(w)}. Follows who holds each account today, earlier sales included.`)}
         {stat("Sales of their products", productsHeld.length === 0 ? "—" : jod(productYtd), "Whoever bought them. Overlaps the figure on accounts, so do not add the two.")}
         {stat(
           "Monthly target so far",

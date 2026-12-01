@@ -73,7 +73,8 @@ describe("companyDataSummary", () => {
     expect(by("Equipment")).toMatchObject({ sales: 20, priorSales: 0, margin: "Data missing", growth: "Data missing", linesWithoutCost: 1 });
     expect(by("Consumables").sales).toBe(10);
     expect(r.total).toMatchObject({ sales: 30, linesWithoutCost: 2, costCoverage: 0 });
-    expect(r).toMatchObject({ from: "2026-01-01", priorTo: "2025-10-09" });
+    // Only September's invoice is loaded this year: the figure covers the loaded dates, not "the year to date".
+    expect(r).toMatchObject({ from: "2026-09-01", priorFrom: "2025-09-01", priorTo: "2025-10-09", yearToDate: false });
   });
 
   it("sums cash collected, counting unlinked cash once and showing it apart", async () => {

@@ -397,6 +397,8 @@ export const customerBalanceSnapshots = pgTable(
     openingBalance: numeric("opening_balance", { precision: 14, scale: 3 }),
     periodDebit: numeric("period_debit", { precision: 14, scale: 3 }),
     periodCredit: numeric("period_credit", { precision: 14, scale: 3 }),
+    /** First day the debit / credit columns cover (the statement's "from date"); null when the file does not say. */
+    periodFrom: date("period_from"),
     importBatchId: uuid("import_batch_id"),
   },
   (t) => [
@@ -425,6 +427,8 @@ export const supplierBalanceSnapshots = pgTable(
     openingBalance: numeric("opening_balance", { precision: 14, scale: 3 }),
     periodDebit: numeric("period_debit", { precision: 14, scale: 3 }),
     periodCredit: numeric("period_credit", { precision: 14, scale: 3 }),
+    /** First day the debit / credit columns cover (the statement's "from date"); null when the file does not say. */
+    periodFrom: date("period_from"),
     importBatchId: uuid("import_batch_id"),
   },
   (t) => [

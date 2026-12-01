@@ -425,9 +425,16 @@ export const SPECS: Record<ImportKind, FileSpec> = {
       f("closingCredit", ["closing credit", "credit balance", "رصيد دائن"], false, money),
       f("balance", ["balance", "closing balance", "ending balance", "balance due", "amount due", "الرصيد", "رصيد نهاية الفترة", "الرصيد النهائي"], true, money),
       // A statement over every account also lists suppliers (Alpha accounts starting with 2): kept apart, never a customer.
+      // The first day the debit / credit movement covers: Alpha prints it as "من تاريخ" (often 1 January, a year to date).
+      f("periodFrom", ["period from", "from date", "period start", "من تاريخ"], false, date),
       f("accountType", ["account type", "نوع الحساب"], false, oneOf("account type", { customer: ["customers", "client", "عميل"], supplier: ["suppliers", "vendor", "payable", "مورد"] }, "reject"), "customer"),
     ],
-    check: (v) => (v.customerCode == null && v.customerName == null ? "the row has no customer code and no customer name" : null),
+    check: (v) =>
+      v.customerCode == null && v.customerName == null
+        ? "the row has no customer code and no customer name"
+        : v.periodFrom != null && v.snapshotDate != null && String(v.periodFrom) > String(v.snapshotDate)
+          ? "the period start is after the statement date"
+          : null,
   },
 
   stock_snapshot: {

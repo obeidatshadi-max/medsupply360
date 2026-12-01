@@ -92,6 +92,14 @@ export function elapsedMonths(today: string): number {
   return Math.round(((m - 1) + d / daysInMonth) * 100) / 100;
 }
 
+/** Months from the start of `from` to the end of `to` (same year, YYYY-MM-DD), as a fraction: 1-31 October is 1. */
+export function monthsCovered(from: string, to: string): number {
+  const [y, m, d] = from.split("-").map(Number) as [number, number, number];
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const before = m - 1 + (d - 1) / daysInMonth;
+  return Math.max(0, Math.round((elapsedMonths(to) - before) * 100) / 100);
+}
+
 export type TargetStatus = "on" | "behind" | "far" | "none";
 
 export interface TargetProgress {
@@ -103,9 +111,10 @@ export interface TargetProgress {
 }
 
 /** Sales so far this year against the monthly target for the months passed. 100% and over is on target, 70% and over is behind, below that far behind. */
-export function targetProgress(ytdSales: number, monthlyTarget: number | null, today: string): TargetProgress {
+export function targetProgress(ytdSales: number, monthlyTarget: number | null, today: string, from?: string): TargetProgress {
   if (monthlyTarget === null || monthlyTarget <= 0) return { status: "none", ratio: null, expected: null };
-  const expected = monthlyTarget * elapsedMonths(today);
+  // When the sales loaded start after 1 January, the target counts only the months those sales cover.
+  const expected = monthlyTarget * (from === undefined ? elapsedMonths(today) : monthsCovered(from, today));
   if (expected <= 0) return { status: "none", ratio: null, expected: null };
   const ratio = ytdSales / expected;
   return { status: ratio >= 1 ? "on" : ratio >= 0.7 ? "behind" : "far", ratio, expected };

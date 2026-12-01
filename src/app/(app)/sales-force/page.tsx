@@ -8,6 +8,8 @@ import { getDb } from "@/db/client";
 import { requireUser } from "@/lib/auth/current-user";
 import { businessToday } from "@/lib/business-date";
 import { companyDataSummary } from "@/lib/company-data-summary";
+import { invoiceWindow } from "@/lib/data-window";
+import { periodWords } from "@/core/data-window";
 import { dateRange, jod, pct } from "@/lib/format";
 import { listSalesPeople, listSupplierNames, salesByPerson } from "@/server/services/sales-force";
 import { AddPersonForm } from "./person-forms";
@@ -27,7 +29,8 @@ export default async function SalesForcePage() {
   const db = getDb();
   const d = await companyDataSummary(user.companyId);
   const to = windowEnd(businessToday(), d.latestInvoice);
-  const from = `${to.slice(0, 4)}-01-01`;
+  const w = await invoiceWindow(user.companyId, to);
+  const from = w.from;
   const [people, sales, suppliers] = await Promise.all([listSalesPeople(db, user.companyId), salesByPerson(db, user.companyId, from, to), listSupplierNames(db, user.companyId)]);
   const manage = canManageSalesForce(user.role);
 
@@ -45,7 +48,7 @@ export default async function SalesForcePage() {
       ) : (
         <section aria-label="Sales force">
           <p className="mb-2 text-xs text-muted">
-            Sales are the net sales (without tax, after returns) on each person&rsquo;s accounts, {dateRange(from, to)}, year to date. An account&rsquo;s earlier sales follow whoever holds it today. Open a person to also see the sales of their products. The target so far is the monthly target times the months passed.
+            Sales are the net sales (without tax, after returns) on each person&rsquo;s accounts, {dateRange(from, to)}, {periodWords(w)}. An account&rsquo;s earlier sales follow whoever holds it today. Open a person to also see the sales of their products. The target so far is the monthly target times the months these dates cover.
           </p>
           <div className="overflow-x-auto rounded-lg border border-line bg-white">
             <table className="w-full text-left text-sm">
@@ -57,13 +60,13 @@ export default async function SalesForcePage() {
                   <th className="px-3 py-2 text-right font-medium">Accounts</th>
                   <th className="px-3 py-2 text-right font-medium">Tenders</th>
                   <th className="px-3 py-2 font-medium">Expected</th>
-                  <th className="px-3 py-2 font-medium">Sales, year to date</th>
+                  <th className="px-3 py-2 font-medium">Sales, {w.yearToDate ? "year to date" : "dates loaded"}</th>
                 </tr>
               </thead>
               <tbody>
                 {people.map((p) => {
                   const ytd = sales.get(p.id) ?? 0;
-                  const tp = targetProgress(ytd, p.monthlySalesTarget, to);
+                  const tp = targetProgress(ytd, p.monthlySalesTarget, to, from);
                   return (
                     <tr key={p.id} className="border-t border-line align-top">
                       <td className="px-3 py-2">

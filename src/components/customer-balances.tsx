@@ -1,5 +1,6 @@
 import { CustomerLink } from "@/components/customer-link";
 import type { CustomerBalanceRow, CustomerBalancesReport } from "@/core/customer-balances";
+import { movementPeriod, periodNote } from "@/lib/balance-period";
 import { jod } from "@/lib/format";
 
 /** What each customer owes on the balance statement's date. Shown beside, never added to, the unpaid invoices. */
@@ -19,6 +20,7 @@ export function CustomerBalancesSection({ b, alsoUnpaidInvoices }: { b: Customer
         From the customer balance statement (one line per customer). It has no invoices, so it shows how much is owed, not how late.
         {alsoUnpaidInvoices ? " It is a separate source from the unpaid invoices: the two are never added together." : " Import the unpaid-invoices file to see how late payments are."}
       </p>
+      <p role="note" className="mt-1.5 text-xs text-muted">{periodNote(b)}</p>
       <div className={`mt-3 grid grid-cols-2 gap-[10px] md:gap-[14px] ${cards.length > 3 ? "min-[1000px]:grid-cols-4" : "min-[1000px]:grid-cols-3"}`}>
         {cards.map((s) => (
           <div key={s.label} data-figure className="rounded-[9px] border border-line bg-white p-[15px] md:p-[21px]">
@@ -34,26 +36,26 @@ export function CustomerBalancesSection({ b, alsoUnpaidInvoices }: { b: Customer
         </p>
       ) : null}
       <h3 className="mt-5 text-sm font-semibold">Largest balances owed to us</h3>
-      {b.topOwed.length === 0 ? <p className="mt-2 text-sm text-muted">No customer owes anything on this date.</p> : <BalanceTable rows={b.topOwed} />}
+      {b.topOwed.length === 0 ? <p className="mt-2 text-sm text-muted">No customer owes anything on this date.</p> : <BalanceTable rows={b.topOwed} period={movementPeriod(b)} />}
       {b.credits.length > 0 ? (
         <>
           <h3 className="mt-5 text-sm font-semibold">Credit balances (we owe these customers)</h3>
           <p className="mt-1 text-xs text-muted">Often an advance payment, a return not yet refunded, or an account that is not really a customer. Check each one.</p>
-          <BalanceTable rows={b.credits} />
+          <BalanceTable rows={b.credits} period={movementPeriod(b)} />
         </>
       ) : null}
       {b.suppliers.list.length > 0 ? (
         <>
           <h3 className="mt-5 text-sm font-semibold">Supplier accounts (not customers)</h3>
           <p className="mt-1 text-xs text-muted">Accounts on the statement that are not customer accounts (in Alpha they do not start with 1). A negative balance is money we owe the supplier. Kept apart from everything customers owe.</p>
-          <BalanceTable rows={b.suppliers.list} label="Supplier" />
+          <BalanceTable rows={b.suppliers.list} label="Supplier" period={movementPeriod(b)} />
         </>
       ) : null}
     </section>
   );
 }
 
-function BalanceTable({ rows, label = "Customer" }: { rows: CustomerBalanceRow[]; label?: "Customer" | "Supplier" }) {
+function BalanceTable({ rows, label = "Customer", period }: { rows: CustomerBalanceRow[]; label?: "Customer" | "Supplier"; period: string }) {
   const amount = (n: number | null) => (n === null ? "—" : jod(n));
   return (
     <div className="mt-2 overflow-x-auto rounded-lg border border-line bg-white">
@@ -63,8 +65,8 @@ function BalanceTable({ rows, label = "Customer" }: { rows: CustomerBalanceRow[]
             <th className="px-3 py-2 font-medium">{label}</th>
             <th className="px-3 py-2 text-right font-medium">Balance</th>
             <th className="px-3 py-2 text-right font-medium">Opening balance</th>
-            <th className="px-3 py-2 text-right font-medium">Billed in period</th>
-            <th className="px-3 py-2 text-right font-medium">Paid or credited in period</th>
+            <th className="px-3 py-2 text-right font-medium">Billed, {period}</th>
+            <th className="px-3 py-2 text-right font-medium">Paid or credited, {period}</th>
           </tr>
         </thead>
         <tbody>

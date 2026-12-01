@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPersonName, cleanSalesPerson, elapsedMonths, matchesOwner, parseOwnerFilter, targetProgress, type SalesPersonForm } from "./sales-force";
+import { cleanPersonName, cleanSalesPerson, elapsedMonths, matchesOwner, monthsCovered, parseOwnerFilter, targetProgress, type SalesPersonForm } from "./sales-force";
 
 const ID = "5bf23be4-0c94-481c-b31d-1a44a8f5eb22";
 const form = (over: Partial<SalesPersonForm> = {}): SalesPersonForm => ({ name: "Khaled Mansour", email: "", suppliers: [], monthlySalesTarget: "", newAccountsTarget: "", visitsPerWeek: "", ...over });
@@ -67,5 +67,15 @@ describe("owner filter", () => {
     expect(matchesOwner({ kind: "none" }, ID)).toBe(false);
     expect(matchesOwner({ kind: "owner", id: ID }, ID.toUpperCase())).toBe(true);
     expect(matchesOwner({ kind: "owner", id: ID }, null)).toBe(false);
+  });
+});
+
+describe("target for the months the loaded sales cover", () => {
+  it("counts one month when only October's sales are loaded", () => {
+    expect(monthsCovered("2026-10-01", "2026-10-31")).toBe(1);
+    expect(targetProgress(10_000, 10_000, "2026-10-31", "2026-10-01")).toMatchObject({ status: "on", ratio: 1, expected: 10_000 });
+  });
+  it("matches the year-so-far target when the sales start on 1 January", () => {
+    expect(monthsCovered("2026-01-01", "2026-06-30")).toBe(elapsedMonths("2026-06-30"));
   });
 });

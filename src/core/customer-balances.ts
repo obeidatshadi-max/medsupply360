@@ -17,6 +17,12 @@ export type CustomerBalanceRow = {
 
 export type CustomerBalancesReport = {
   asOf: string;
+  /**
+   * First day the opening balance / debit / credit columns cover (the statement's "from date"), or null when the file
+   * did not say. Alpha's statement is usually a year to date (1 January to `asOf`), so its movement does not match a
+   * single month's sales report.
+   */
+  periodFrom: string | null;
   customers: number;
   owed: { total: number; customers: number };
   credit: { total: number; customers: number };
@@ -37,7 +43,13 @@ const fils = (n: number) => Math.round(n * 1000);
 const ZERO_FILS = 5;
 
 /** Supplier rows use the same shape: `customerCode` / `customerName` hold the supplier's account number and name. */
-export function buildCustomerBalances(rows: CustomerBalanceRow[], asOf: string, topN = 10, supplierRows: CustomerBalanceRow[] = []): CustomerBalancesReport {
+export function buildCustomerBalances(
+  rows: CustomerBalanceRow[],
+  asOf: string,
+  topN = 10,
+  supplierRows: CustomerBalanceRow[] = [],
+  periodFrom: string | null = null,
+): CustomerBalancesReport {
   const owing = rows.filter((r) => fils(r.balance) > ZERO_FILS).sort((a, b) => b.balance - a.balance);
   const credits = rows.filter((r) => fils(r.balance) < -ZERO_FILS).sort((a, b) => a.balance - b.balance);
   const total = (list: CustomerBalanceRow[]) => list.reduce((s, r) => s + fils(r.balance), 0) / 1000;
@@ -50,6 +62,7 @@ export function buildCustomerBalances(rows: CustomerBalanceRow[], asOf: string, 
   ).length;
   return {
     asOf,
+    periodFrom,
     customers: rows.length,
     owed: { total: total(owing), customers: owing.length },
     credit: { total: total(credits), customers: credits.length },
