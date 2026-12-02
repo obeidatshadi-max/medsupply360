@@ -1,3 +1,4 @@
+import { dayText } from "@/lib/format";
 import { CustomerLink } from "@/components/customer-link";
 import { LEVEL_LABEL } from "@/core/opportunities";
 import type { companyProductReorders } from "@/lib/product-reorders";
@@ -8,7 +9,7 @@ export function ProductReorders({ report: r }: { report: Awaited<ReturnType<type
     <section aria-label="Product reorder estimates" className="mt-6 rounded-lg border border-line bg-surface p-5">
       <h2 className="text-sm font-semibold">Repeat consumables by customer and product</h2>
       <p className="mt-2 text-sm text-muted">
-        Estimates as of {r.asOf}, using at least {r.minimumOrderDays} order days for the same customer and product.
+        Estimates as of {dayText(r.asOf)}, using at least {r.minimumOrderDays} order days for the same customer and product.
         Buying another product does not reset this cycle. {r.eligiblePairs} pairs have enough history; {r.insufficientHistory} have too few orders.
       </p>
       <p className="mt-2 text-xs text-muted">

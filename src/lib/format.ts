@@ -25,6 +25,11 @@ export function dayText(iso: string): string {
 }
 
 /** An ISO date moved by whole days (UTC, so daylight saving cannot shift it). */
+/** A YYYY-MM month as "Jan 2026". */
+export function monthText(ym: string): string {
+  return /^\d{4}-\d{2}$/.test(ym) ? dayText(`${ym}-01`).replace(/^\d{1,2} /, "") : ym;
+}
+
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

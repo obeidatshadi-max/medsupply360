@@ -1,9 +1,10 @@
+import { dayText } from "@/lib/format";
 import type { companyDataReadiness } from "@/lib/data-readiness";
 
 export function DataReadiness({ report: r, canImport = false }: { report: Awaited<ReturnType<typeof companyDataReadiness>>; canImport?: boolean }) {
   return <section aria-label="Data for predictions" className="rounded-lg border border-line bg-surface p-5">
     <h2 className="text-sm font-semibold">Data for predictions</h2>
-    <p className="mt-2 text-sm text-muted">Sales dates in your imports: {r.firstSale ?? "none"} to {r.lastSale ?? "none"}. Checked {r.asOf}.
+    <p className="mt-2 text-sm text-muted">Sales dates in your imports: {r.firstSale ?? "none"} to {r.lastSale ?? "none"}. Checked {dayText(r.asOf)}.
       These dates show the records present, not confirmed completeness or forecast accuracy.</p>
     {r.missingReorderInputs.length ? <p className="mt-2 text-sm">Still needed for reorder estimates: {r.missingReorderInputs.join(", ")}.</p>
       : <p className="mt-2 text-sm">The three source types for reorder estimates have loaded rows. Check classifications, units and reconciliation before relying on the estimates.</p>}

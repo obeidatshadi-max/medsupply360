@@ -10,7 +10,7 @@ import { ROLE_LABEL } from "@/core/permissions";
 import { tipHtml } from "@/core/glossary-html";
 import { AUTHORITIES, LINE_LABEL, STAGE, STATUS_LABEL, STATUSES, closeReasonLabel, type AuthorityCode } from "@/core/tender-flow";
 import { GUARANTEE_LABEL } from "@/core/tender-money";
-import { tenderValue } from "@/core/tender-overview";
+import { nothingToCollect, tenderValue } from "@/core/tender-overview";
 import { deliveryProgress } from "@/core/tender-deliveries";
 import { itemTotals, lineTotal } from "@/core/tender-items";
 import { dueState } from "@/core/tender-money";
@@ -123,7 +123,7 @@ export function tenderScreenHtml({ generic, query }: TenderScreenOptions): strin
         item("Not yet due", jod(o.payments.notYetDue)) +
         item("No due date known", jod(o.payments.noDueDate))
       : "") +
-    list(owed.map((x) => item(a(x.code), jod(x.unpaid))), "Nothing is waiting to be collected.");
+    list(owed.map((x) => item(a(x.code), jod(x.unpaid))), nothingToCollect(o.deliveredWithoutInvoice));
 
   const lost =
     (o.results.recentLost.length

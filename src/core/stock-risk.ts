@@ -5,11 +5,15 @@
  * - Cover = quantity / average daily issues over the look-back window. No issues in the window = "No recent use".
  * - Expiry risk is ESTIMATED: stock that current demand cannot sell before expiry, earliest expiry served first.
  *   It overlaps with slow stock, so the two are never added together.
+ * - Equipment (machines) sells a few units a year by nature, so a long cover is normal for it: equipment that would
+ *   count as slow is reported apart as equipment held, never added to slow stock.
  */
 import { daysBetween, roundJod, stockCoverDays } from "./calc";
 
 export const SLOW_COVER_DAYS = 365;
 export const EXPIRY_WINDOW_DAYS = 180;
+/** The product line of machines. */
+const EQUIPMENT = "Equipment";
 
 export interface StockBatch {
   productCode: string;
@@ -49,6 +53,9 @@ export interface StockRiskReport {
   rowsWithoutCost: number;
   slowValue: number;
   slowProducts: SlowProduct[];
+  /** Equipment with no recent sale or a long cover: not counted as slow (machines sell rarely), shown on its own. */
+  equipmentHeldValue: number;
+  equipmentHeld: SlowProduct[];
   expiredValue: number;
   expiryLossEstimate: number;
   expiryRisks: ExpiryRisk[];
@@ -79,12 +86,16 @@ export function buildStockRisk(
   }
 
   const slow: SlowProduct[] = [];
+  const equipment: SlowProduct[] = [];
   for (const p of perProduct.values()) {
     const cover = stockCoverDays(p.quantity, dailyIssues.get(p.productCode) ?? 0);
-    if (typeof cover !== "number") slow.push({ ...p, value: roundJod(p.value), coverDays: "No recent use" });
-    else if (cover > SLOW_COVER_DAYS) slow.push({ ...p, value: roundJod(p.value), coverDays: Math.round(cover) });
+    const list = p.line === EQUIPMENT ? equipment : slow;
+    if (typeof cover !== "number") list.push({ ...p, value: roundJod(p.value), coverDays: "No recent use" });
+    else if (cover > SLOW_COVER_DAYS) list.push({ ...p, value: roundJod(p.value), coverDays: Math.round(cover) });
   }
-  slow.sort((a, b) => b.value - a.value || a.productCode.localeCompare(b.productCode));
+  const byValue = (a: SlowProduct, b: SlowProduct) => b.value - a.value || a.productCode.localeCompare(b.productCode);
+  slow.sort(byValue);
+  equipment.sort(byValue);
 
   const risks: ExpiryRisk[] = [];
   const byProduct = new Map<string, StockBatch[]>();
@@ -112,6 +123,8 @@ export function buildStockRisk(
     rowsWithoutCost,
     slowValue: roundJod(slow.reduce((s, p) => s + p.value, 0)),
     slowProducts: slow.slice(0, topN),
+    equipmentHeldValue: roundJod(equipment.reduce((s, p) => s + p.value, 0)),
+    equipmentHeld: equipment.slice(0, topN),
     expiredValue: roundJod(risks.filter((r) => r.expired).reduce((s, r) => s + r.estimatedLoss, 0)),
     expiryLossEstimate: roundJod(risks.reduce((s, r) => s + r.estimatedLoss, 0)),
     expiryRisks: risks.slice(0, topN),

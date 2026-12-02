@@ -22,7 +22,7 @@ import { CallListSection } from "@/components/call-list";
 import { companyCash } from "@/lib/cash";
 import { companySalesByLine } from "@/lib/sales-by-line";
 import { UNSPLIT } from "@/core/sales-by-line";
-import { addDays, dateRange, dayText, daysText, jod, pct, signedPct } from "@/lib/format";
+import { addDays, dateRange, dayText, daysText, jod, monthText, pct, signedPct } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Finance & receivables" };
 
@@ -94,10 +94,10 @@ export default async function FinancePage() {
       <PageHeading
         eyebrow={`${user.companyName} · Finance & profitability`}
         title="Sales, margin and receivables"
-        sub={`Invoices that customers have not paid, on ${r.asOf} (from the unpaid-invoices file, ${r.sourceRows} rows). We count the days after each invoice's due date. An invoice with no due date is shown separately. We do not guess its age.`}
+        sub={`Invoices that customers have not paid, on ${dayText(r.asOf)} (from the unpaid-invoices file, ${r.sourceRows} rows). We count the days after each invoice's due date. An invoice with no due date is shown separately. We do not guess its age.`}
       />
       <p className="mb-4">
-        <AssignActionLink role={user.role} title="Recover overdue balances" evidence={`Review the unpaid invoices as of ${r.asOf}: confirm acceptance documents and an agreed payment plan.`} responsible="Finance manager" label="Assign collection follow-up →" />
+        <AssignActionLink role={user.role} title="Recover overdue balances" evidence={`Review the unpaid invoices as of ${dayText(r.asOf)}: confirm acceptance documents and an agreed payment plan.`} responsible="Finance manager" label="Assign collection follow-up →" />
       </p>
       {periods}
       {salesSection}
@@ -106,7 +106,7 @@ export default async function FinancePage() {
       </h2>
       <div className="grid grid-cols-2 gap-[10px] md:gap-[14px] min-[1000px]:grid-cols-3">
         {([
-          { label: "Total unpaid", value: jod(r.total), note: `On ${r.asOf}` },
+          { label: "Total unpaid", value: jod(r.total), note: `On ${dayText(r.asOf)}` },
           { label: "Overdue", term: "Overdue", value: jod(r.overdue), note: "Not paid after the due date" },
           { label: "Due date missing", value: jod(r.dueDateMissing.amount), note: `${r.dueDateMissing.invoices} invoice${r.dueDateMissing.invoices === 1 ? "" : "s"}, age not known` },
         ] as { label: string; term?: Term; value: string; note: string }[]).map((s) => (
@@ -260,7 +260,7 @@ function CashCollected({ cash }: { cash: Cash }) {
       <ul className="mt-3 space-y-2 rounded-[9px] border border-line bg-white p-[15px] md:p-[21px]">
         {cash.months.map((m) => (
           <li key={m.month} className="grid grid-cols-[70px_1fr_auto] items-center gap-3 text-xs">
-            <span>{m.month}</span>
+            <span>{monthText(m.month)}</span>
             <span className="h-3 rounded-full bg-[#eef2ef]">
               <span className="block h-3 rounded-full bg-brand" style={{ width: `${(m.amount / largest) * 100}%` }} />
             </span>

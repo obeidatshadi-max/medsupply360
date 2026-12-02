@@ -34,3 +34,19 @@ describe("buildStockRisk", () => {
     expect(r.expiredValue).toBe(15);
   });
 });
+
+describe("equipment held is not slow stock", () => {
+  it("keeps a slow machine apart from slow stock, but still in stock value", () => {
+    const batches = [
+      { productCode: "EQ-1", productName: "Washer", line: "Equipment", batch: "", quantity: 4, unitCost: 35_800, expiryDate: null },
+      { productCode: "CN-1", productName: "Filters", line: "Consumables", batch: "B1", quantity: 100, unitCost: 10, expiryDate: null },
+    ];
+    // The washer sells about 2 a year (720 days of cover); the filters have not sold at all.
+    const r = buildStockRisk(batches, new Map([["EQ-1", 4 / 720]]), "2026-11-15");
+    expect(r.stockValue).toBe(144_200);
+    expect(r.slowValue).toBe(1_000);
+    expect(r.slowProducts.map((p) => p.productCode)).toEqual(["CN-1"]);
+    expect(r.equipmentHeldValue).toBe(143_200);
+    expect(r.equipmentHeld).toMatchObject([{ productCode: "EQ-1", coverDays: 720 }]);
+  });
+});

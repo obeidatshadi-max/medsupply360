@@ -24,3 +24,11 @@ describe("the sales file and the balance statement side by side", () => {
     expect(periodNote(statement)).toContain("will not match a sales report for a shorter period");
   });
 });
+
+describe("month labels", () => {
+  it("reads a YYYY-MM month as a short month and year", async () => {
+    const { monthText } = await import("./format");
+    expect(monthText("2026-01")).toBe("Jan 2026");
+    expect(monthText("not a month")).toBe("not a month");
+  });
+});
