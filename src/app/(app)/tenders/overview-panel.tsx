@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { InfoTerm } from "@/components/info-term";
 import { STATUS_LABEL } from "@/core/tender-flow";
-import type { TenderOverview } from "@/core/tender-overview";
+import { nothingToCollect, type TenderOverview } from "@/core/tender-overview";
 import { dayText, jod, pct } from "@/lib/format";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -199,7 +199,7 @@ export function OverviewPanel({ o, base = "/tenders" }: { o: TenderOverview; bas
                   <span className="tabular-nums">{jod(a.unpaid)}</span>
                 </li>
               ))}
-            {o.payments.unpaid === 0 ? <li className="text-muted">Nothing is waiting to be collected.</li> : null}
+            {o.payments.unpaid === 0 ? <li className="text-muted">{nothingToCollect(o.deliveredWithoutInvoice)}</li> : null}
           </ul>
         </div>
 
@@ -331,3 +331,4 @@ export function OverviewPanel({ o, base = "/tenders" }: { o: TenderOverview; bas
     </section>
   );
 }
+

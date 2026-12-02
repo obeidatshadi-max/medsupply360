@@ -135,3 +135,11 @@ describe("invoice totals (one line per invoice, no products)", () => {
     expect(r.rejected.map((x) => x.reason)).toEqual(["the row has no customer code and no customer name", "duplicate of row 3 in this file"]);
   });
 });
+
+describe("a file that is not a spreadsheet", () => {
+  it("is said plainly, not read as an empty table", async () => {
+    const [r] = await readUploadedFile("notes.txt", new Blob(["this is not a spreadsheet"]));
+    expect(r).toMatchObject({ kind: null, rows: 0 });
+    expect(r!.skipped).toBe("This is not a spreadsheet (.txt). Upload an Excel file (.xlsx or .xls) or a CSV file exported from Alpha.");
+  });
+});

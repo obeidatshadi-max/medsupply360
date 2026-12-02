@@ -151,14 +151,14 @@ export default async function DashboardPage() {
       label: "Overdue payments from customers",
       value: ar ? jod(ar.overdue) : "—",
       note: ar
-        ? `of ${jod(ar.total)} unpaid, on ${ar.asOf}${ar.dueDateMissing.invoices > 0 ? `; ${ar.dueDateMissing.invoices} invoice${ar.dueDateMissing.invoices === 1 ? "" : "s"} have no due date` : ""}`
+        ? `of ${jod(ar.total)} unpaid, on ${dayText(ar.asOf)}${ar.dueDateMissing.invoices > 0 ? `; ${ar.dueDateMissing.invoices} invoice${ar.dueDateMissing.invoices === 1 ? "" : "s"} have no due date` : ""}`
         : "No unpaid-invoices file yet",
       href: "/finance",
     },
     {
       label: "Slow or unused stock",
       value: stock ? jod(stock.slowValue) : "—",
-      note: stock ? `of ${jod(stock.stockValue)} stock that you own, on ${stock.asOf}` : "No stock file yet",
+      note: stock ? `of ${jod(stock.stockValue)} stock that you own, on ${dayText(stock.asOf)}` : "No stock file yet",
       href: "/inventory",
     },
     {
@@ -184,12 +184,12 @@ export default async function DashboardPage() {
     {
       label: "Unpaid invoices",
       value: d.openInvoices ? n(d.openInvoices.rows) : "—",
-      note: d.openInvoices ? `Snapshot as of ${d.openInvoices.asOf}` : "Not imported yet",
+      note: d.openInvoices ? `Snapshot as of ${dayText(d.openInvoices.asOf)}` : "Not imported yet",
     },
     {
       label: "Stock rows",
       value: d.stock ? n(d.stock.rows) : "—",
-      note: d.stock ? `Snapshot as of ${d.stock.asOf}` : "Not imported yet",
+      note: d.stock ? `Snapshot as of ${dayText(d.stock.asOf)}` : "Not imported yet",
     },
     {
       label: "Stock transactions",

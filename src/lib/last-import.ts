@@ -1,4 +1,5 @@
 import "server-only";
+import { dayText } from "@/lib/format";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { importBatches } from "@/db/schema";
@@ -20,7 +21,7 @@ const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Amman", day: "2-
 export function formatLastImport(row: LastImportRow | undefined): string {
   if (!row || row.status === "rejected") return "Not connected — no imports completed";
   const parts = [`${when.format(row.createdAt)} Jordan time`, SPECS[row.kind].title];
-  if (row.snapshotDate) parts.push(`as of ${row.snapshotDate}`);
+  if (row.snapshotDate) parts.push(`as of ${dayText(row.snapshotDate)}`);
   if (row.status === "partial") parts.push("some rows rejected");
   return parts.join(" · ");
 }

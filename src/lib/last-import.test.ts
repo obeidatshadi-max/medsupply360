@@ -17,7 +17,7 @@ describe("formatLastImport", () => {
 
   it("adds the as-of date for snapshot files and flags a partial load", () => {
     expect(formatLastImport({ kind: "open_invoices", createdAt: at, snapshotDate: "2026-10-08", status: "partial" })).toBe(
-      "09 Oct 2026, 13:08 Jordan time · Unpaid invoices (E05) · as of 2026-10-08 · some rows rejected",
+      "09 Oct 2026, 13:08 Jordan time · Unpaid invoices (E05) · as of 8 Oct 2026 · some rows rejected",
     );
   });
 });

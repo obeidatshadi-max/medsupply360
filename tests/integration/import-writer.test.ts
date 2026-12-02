@@ -96,8 +96,11 @@ describe("sales, returns and receipts", () => {
   });
 
   it("is idempotent when a corrected file re-sends the same lines", async () => {
-    await imp(a, "sales", SALES.replace("I1,1,2026-09-01,C1,P1,10,100,60", "I1,1,2026-09-01,C1,P1,10,110,60"));
+    const again = await imp(a, "sales", SALES.replace("I1,1,2026-09-01,C1,P1,10,100,60", "I1,1,2026-09-01,C1,P1,10,110,60"));
     expect(await count("sales_lines", a)).toBe(3);
+    // Every accepted line was already saved: the upload says so instead of looking like new data.
+    expect(again.rowsAccepted).toBeGreaterThan(0);
+    expect(again.rowsAlreadyLoaded).toBe(again.rowsAccepted);
     const [net] = await q<{ n: string }>(`select sum(net_sales) n from sales_lines where company_id = $1`, [a]);
     expect(Number(net!.n)).toBe(590);
   });
@@ -145,7 +148,7 @@ describe("sales, returns and receipts", () => {
         "R2,1,2026-09-11,C2,I-OLD,50,50",
       ].join("\n"),
     );
-    expect(r).toMatchObject({ status: "accepted", rowsAccepted: 3 });
+    expect(r).toMatchObject({ status: "accepted", rowsAccepted: 3, rowsAlreadyLoaded: 0 });
     expect(r.warnings).toEqual([{ row: 4, reason: expect.stringContaining("I-OLD is not in the imported invoices") }]);
     const [t] = await q<{ total: string; unlinked: string }>(
       `select sum(allocated_amount) total, sum(allocated_amount) filter (where invoice_id is null) unlinked from receipts where company_id = $1`,

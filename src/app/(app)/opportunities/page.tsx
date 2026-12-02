@@ -7,7 +7,7 @@ import { MIN_ORDERS } from "@/core/predictions";
 import { requireUser } from "@/lib/auth/current-user";
 import { businessToday } from "@/lib/business-date";
 import { companyOpportunities } from "@/lib/opportunities";
-import { jod } from "@/lib/format";
+import { dayText, jod } from "@/lib/format";
 import { companyProductReorders } from "@/lib/product-reorders";
 import { ProductReorders } from "@/components/product-reorders";
 import { ActionList, AddActionForm } from "@/components/action-tracker";
@@ -66,7 +66,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       <PageHeading
         eyebrow={`${user.companyName} · Management actions`}
         title="Management actions"
-        sub={`Where to act first, on ${r.asOf}. Each customer appears once, with the biggest signal; other signals are only named, never added together.`}
+        sub={`Where to act first, on ${dayText(r.asOf)}. Each customer appears once, with the biggest signal; other signals are only named, never added together.`}
       />
 
       {tracker}

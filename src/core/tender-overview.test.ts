@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTenderOverview, daysToDecision, tenderValue, type OverviewTender } from "./tender-overview";
+import { buildTenderOverview, daysToDecision, tenderValue, type OverviewTender, nothingToCollect } from "./tender-overview";
 
 const T = (over: Partial<OverviewTender> & { id: string }): OverviewTender => ({
   title: `Tender ${over.id}`,
@@ -237,5 +237,13 @@ describe("contracted tenders still to deliver", () => {
 
   it("is empty when nothing is contracted", () => {
     expect(build([T({ id: "a", status: "delivered", contractValue: 100, deliveredValue: 100 })]).toDeliver).toEqual({ count: 0, contractValue: 0, delivered: 0, outstanding: 0, items: [] });
+  });
+});
+
+describe("nothing to collect, or invoices not recorded yet", () => {
+  it("says when delivered tenders have no invoice, instead of 'nothing to collect'", () => {
+    expect(nothingToCollect(0)).toBe("Nothing is waiting to be collected.");
+    expect(nothingToCollect(2)).toBe("No unpaid invoices recorded. 2 delivered tenders have no invoice yet: record them on the tender to follow the payment.");
+    expect(nothingToCollect(1)).toContain("1 delivered tender has no invoice yet");
   });
 });

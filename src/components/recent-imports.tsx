@@ -2,6 +2,7 @@ import { desc, eq, inArray, and } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { importBatches } from "@/db/schema";
 import type { ImportKind } from "@/core/import/specs";
+import { dayText } from "@/lib/format";
 
 /** Same clock as the header strip: Jordan time. */
 const jordanTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Amman", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -49,7 +50,7 @@ export async function RecentImports({ companyId, kinds }: { companyId: string; k
                   <td className="px-3 py-2 tabular-nums">{jordanTime.format(h.createdAt)}</td>
                   <td className="px-3 py-2">{h.kind.replace("_", " ")}</td>
                   <td className="px-3 py-2">{h.fileName}</td>
-                  <td className="px-3 py-2 tabular-nums">{h.snapshotDate ?? "—"}</td>
+                  <td className="px-3 py-2 tabular-nums">{h.snapshotDate ? dayText(h.snapshotDate) : "—"}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{h.rowsAccepted}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{h.rowsRejected}</td>
                   <td className="px-3 py-2">{h.status}</td>

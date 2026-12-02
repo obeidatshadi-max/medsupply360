@@ -72,6 +72,8 @@ export interface ImportOutcome {
   rowsTotal: number;
   rowsAccepted: number;
   rowsRejected: number;
+  /** Sales or receipt lines of this file that were already saved before it (matched on their ERP key). They are updated in place, never added twice. */
+  rowsAlreadyLoaded: number;
   rejections: Issue[];
   warnings: Issue[];
   summary: SummaryLine[];
@@ -90,6 +92,7 @@ const blank = (input: RunImportInput, state: ImportOutcome["state"], message: st
   rowsTotal: 0,
   rowsAccepted: 0,
   rowsRejected: 0,
+  rowsAlreadyLoaded: 0,
   rejections: [],
   warnings: [],
   summary: [],
@@ -1073,6 +1076,24 @@ async function snapshotShrinkWarning(tx: Tx, companyId: string, kind: ImportKind
   return `Check this file: it has ${newRows} ${what}, but the list already saved for ${snapshotDate} has ${saved}. Saving replaces the whole list for that date. If this file is only part of the list, export the full list from Alpha instead.`;
 }
 
+/** Lines of a sales or receipts file that are already saved, matched on their ERP key, before this upload writes. */
+async function countAlreadyLoaded(tx: Tx, companyId: string, kind: ImportKind, rows: { values: Record<string, unknown> }[]): Promise<number> {
+  if (rows.length === 0 || (kind !== "sales" && kind !== "receipts")) return 0;
+  const keys = JSON.stringify(rows.map((r) => (kind === "sales" ? { a: str(r.values.invoiceNo), b: str(r.values.lineNo) } : { a: str(r.values.receiptNo), b: str(r.values.allocationRowId) })));
+  const result =
+    kind === "sales"
+      ? await tx.execute(sql`
+          select count(*)::int as n from sales_lines s
+          join invoices i on i.company_id = s.company_id and i.id = s.invoice_id
+          join jsonb_to_recordset(${keys}::jsonb) as k(a text, b text) on k.a = i.invoice_no and k.b = s.line_no
+          where s.company_id = ${companyId}`)
+      : await tx.execute(sql`
+          select count(*)::int as n from receipts r
+          join jsonb_to_recordset(${keys}::jsonb) as k(a text, b text) on k.a = r.receipt_no and k.b = r.allocation_row_id
+          where r.company_id = ${companyId}`);
+  return Number(((result as unknown as { rows: { n: number }[] }).rows[0])?.n ?? 0);
+}
+
 export async function runImport(db: Db, input: RunImportInput): Promise<ImportOutcome> {
   const validation = validateImport(input.kind, input.text, { today: input.today, snapshotDate: input.snapshotDate });
   if (validation.fatal !== null) return blank(input, "fatal", validation.fatal);
@@ -1116,6 +1137,7 @@ export async function runImport(db: Db, input: RunImportInput): Promise<ImportOu
       rowsTotal: validation.rowsTotal,
       rowsAccepted,
       rowsRejected,
+      rowsAlreadyLoaded: rowsAccepted === 0 ? 0 : Math.min(rowsAccepted, await countAlreadyLoaded(tx, input.companyId, input.kind, res.rows)),
       rejections,
       warnings,
       summary: snapshotBlocked ? [] : reconcile(input.kind, res.rows, validation.snapshotDate),

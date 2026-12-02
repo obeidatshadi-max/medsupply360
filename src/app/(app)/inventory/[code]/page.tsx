@@ -28,7 +28,7 @@ export default async function ProductStockPage({ params }: { params: Promise<{ c
   const cover = stockCoverDays(quantity, daily);
 
   const tiles = [
-    { label: "Stock value at cost", value: jod(Math.round(value)), note: costed.length < r.batches.length ? `${r.batches.length - costed.length} batch(es) with no unit cost are left out` : `Owned stock, stock file of ${r.asOf}` },
+    { label: "Stock value at cost", value: jod(Math.round(value)), note: costed.length < r.batches.length ? `${r.batches.length - costed.length} batch(es) with no unit cost are left out` : `Owned stock, stock file of ${dayText(r.asOf)}` },
     { label: "Units on hand", value: n(quantity), note: `${r.batches.length} batch${r.batches.length === 1 ? "" : "es"}` },
     { label: "Days of stock left", value: typeof cover === "number" ? `${n(Math.round(cover))} d` : "No recent use", note: `At the average sent to customers in the ${r.windowDays} days before the stock file` },
     { label: "Possible loss from expiry (estimate)", value: jod(Math.round(r.expiryLossEstimate)), note: `Stock we may not sell before it expires, in the next ${EXPIRY_WINDOW_DAYS} days` },

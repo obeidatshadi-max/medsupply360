@@ -104,6 +104,8 @@ export interface TenderOverview {
   /** Contracted tenders not yet marked Delivered: how much of each contract has been delivered. */
   toDeliver: { count: number; contractValue: number; delivered: number; outstanding: number; items: { id: string; title: string; authority: AuthorityCode; contractValue: number; delivered: number; percent: number | null; outstanding: number | null }[] };
   payments: { invoiced: number; collected: number; unpaid: number; notYetDue: number; overdue: number; noDueDate: number; overdueInvoices: number; oldestOverdueDays: number | null };
+  /** Delivered tenders with no invoice recorded: money may be owed that the app cannot see yet. */
+  deliveredWithoutInvoice: number;
   longestInStage: { id: string; title: string; authority: AuthorityCode; status: TenderStatus; days: number }[];
 }
 
@@ -249,6 +251,14 @@ export function buildTenderOverview(input: { today: string; tenders: OverviewTen
       const aging = receivableAging(input.invoices, today);
       return { invoiced: allInvoices.invoiced, collected: allInvoices.collected, unpaid: allInvoices.outstanding, ...aging };
     })(),
+    deliveredWithoutInvoice: input.tenders.filter((t) => t.status === "delivered" && !invoicesByTender.has(t.id)).length,
     longestInStage,
   };
+}
+
+/** With no unpaid invoice, say whether that is because delivered tenders have no invoice recorded yet. */
+export function nothingToCollect(deliveredWithoutInvoice: number): string {
+  if (deliveredWithoutInvoice === 0) return "Nothing is waiting to be collected.";
+  const n = deliveredWithoutInvoice;
+  return `No unpaid invoices recorded. ${n} delivered tender${n === 1 ? " has" : "s have"} no invoice yet: record ${n === 1 ? "it" : "them"} on the tender to follow the payment.`;
 }
